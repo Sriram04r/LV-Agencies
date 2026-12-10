@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "21167815403",
+    "project_id": "lv-agencies",
+    "storage_bucket": "lv-agencies.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:21167815403:android:19327295b00e918beddcae",
+        "android_client_info": {
+          "package_name": "com.anonymous.lvagenciesmobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDz_1KxE3muZTsUXUfIKlY_SU4QDB4eLBg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
