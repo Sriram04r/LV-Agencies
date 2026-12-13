@@ -9,10 +9,12 @@
       "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "environment": "development"
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "environment": "development"
     }
   },
   "submit": {

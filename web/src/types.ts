@@ -1,0 +1,88 @@
+export type ProductCategory = 'Soft Drinks' | 'Juices' | 'Water' | 'Soda';
+
+export interface ProductVariant {
+  id: string;
+  label: string;
+  imageKey: string;
+  price: number;
+  freeWaterBottles?: number;
+}
+
+export interface Product {
+  id: string;
+  name: string;
+  subtitle: string;
+  pack: string;
+  category: ProductCategory;
+  price: number;
+  tone: string;
+  imageKey: string;
+  variants: ProductVariant[];
+  inStock: boolean;
+}
+
+export interface RetailerProfile {
+  uid?: string;
+  role?: 'admin' | 'retailer';
+  fullName: string;
+  phone: string;
+  email?: string;
+  shopName: string;
+  shopType: string;
+  gstNumber?: string;
+  shopAddress: string;
+}
+
+export interface DeliveryConfig {
+  maxDeliveriesPerDay: number;
+  acceptingOrders: boolean;
+  closedSlots: string[];
+}
+
+export interface DeliveryAddress {
+  id: string;
+  label: string;
+  shopName: string;
+  addressLine: string;
+  pincode: string;
+  phone: string;
+  isDefault?: boolean;
+}
+
+export type OrderStatus = 'Order Placed' | 'Processing' | 'Out for Delivery' | 'Delivered';
+
+export type PaymentMethodType = 'UPI' | 'CARD' | 'NETBANKING' | 'COD';
+
+export interface OrderItem {
+  variantId: string;
+  productId: string;
+  name: string;
+  pack: string;
+  imageKey: string;
+  quantity: number;
+  price: number;
+  freeWaterBottles?: number;
+  tone: string;
+}
+
+export interface Order {
+  id: string;
+  retailerId?: string;
+  dateLabel: string;
+  timeLabel?: string;
+  createdAt: string;
+  status: OrderStatus;
+  retailerName?: string;
+  retailerVillage?: string;
+  items: OrderItem[];
+  subtotal: number;
+  deliveryCharge: number;
+  total: number;
+  paymentMethod: PaymentMethodType;
+  address: DeliveryAddress;
+  deliverySlot: string;
+}
+
+export function formatPrice(amount: number): string {
+  return amount > 0 ? `₹${amount}` : 'Price TBD';
+}

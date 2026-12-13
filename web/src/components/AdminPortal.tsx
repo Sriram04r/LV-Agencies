@@ -1,0 +1,343 @@
+import { useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, Clock, MapPin, Phone, Printer, Truck } from 'lucide-react';
+import { getImageUrl } from '../data/catalog';
+import {
+  saveDeliveryConfig,
+  subscribeAllOrders,
+  subscribeDeliveryConfig,
+  updateOrderStatusInFirestore,
+} from '../services/agencyService';
+import { formatPrice, type DeliveryConfig, type Order, type OrderStatus } from '../types';
+
+type AdminTab = 'queue' | 'history' | 'loading' | 'control';
+
+export default function AdminPortal() {
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [config, setConfig] = useState<DeliveryConfig>({
+    maxDeliveriesPerDay: 25,
+    acceptingOrders: true,
+    closedSlots: [],
+  });
+  const [tab, setTab] = useState<AdminTab>('queue');
+  const [filter, setFilter] = useState<'All' | OrderStatus>('All');
+  const [maxLimit, setMaxLimit] = useState('25');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    const unsubOrders = subscribeAllOrders(setOrders);
+    const unsubCfg = subscribeDeliveryConfig((live) => {
+      setConfig(live);
+      setMaxLimit(String(live.maxDeliveriesPerDay ?? 25));
+    });
+    return () => {
+      unsubOrders();
+      unsubCfg();
+    };
+  }, []);
+
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const activeOrders = useMemo(() => orders.filter((o) => o.status !== 'Delivered'), [orders]);
+  const deliveredOrders = useMemo(() => orders.filter((o) => o.status === 'Delivered'), [orders]);
+  const pendingCount = useMemo(
+    () => orders.filter((o) => o.status === 'Order Placed').length,
+    [orders],
+  );
+  const todayCount = useMemo(
+    () => orders.filter((o) => o.createdAt.slice(0, 10) === todayKey).length,
+    [orders, todayKey],
+  );
+  const todayRevenue = useMemo(
+    () =>
+      orders
+        .filter((o) => o.createdAt.slice(0, 10) === todayKey)
+        .reduce((s, o) => s + o.total, 0),
+    [orders, todayKey],
+  );
+
+  const loadingSheet = useMemo(() => {
+    const map: Record<string, { name: string; pack: string; qty: number }> = {};
+    let freeWater = 0;
+    for (const o of activeOrders) {
+      for (const i of o.items) {
+        const key = `${i.name}__${i.pack}`;
+        if (!map[key]) map[key] = { name: i.name, pack: i.pack, qty: 0 };
+        map[key].qty += i.quantity;
+        freeWater += i.quantity * (i.freeWaterBottles ?? 0);
+      }
+    }
+    return { items: Object.values(map), freeWater };
+  }, [activeOrders]);
+
+  const visibleQueue = useMemo(() => {
+    if (filter === 'All') return activeOrders;
+    return activeOrders.filter((o) => o.status === filter);
+  }, [activeOrders, filter]);
+
+  async function advance(order: Order) {
+    const next: OrderStatus =
+      order.status === 'Order Placed'
+        ? 'Processing'
+        : order.status === 'Processing'
+          ? 'Out for Delivery'
+          : 'Delivered';
+    await updateOrderStatusInFirestore(order.id, next);
+  }
+
+  async function handleSaveConfig() {
+    setSaving(true);
+    try {
+      await saveDeliveryConfig({
+        ...config,
+        maxDeliveriesPerDay: Math.max(1, parseInt(maxLimit, 10) || 25),
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="container portal-shell">
+      <div className="section-header no-print">
+        <div>
+          <div className="section-kicker">LV Agencies Godown Portal</div>
+          <h1 className="section-title">Admin Operations Dashboard</h1>
+        </div>
+        <div className="chips">
+          <button
+            className={`chip ${tab === 'queue' ? 'active' : ''}`}
+            onClick={() => setTab('queue')}
+          >
+            Delivery Queue ({activeOrders.length})
+          </button>
+          <button
+            className={`chip ${tab === 'history' ? 'active' : ''}`}
+            onClick={() => setTab('history')}
+          >
+            History ({deliveredOrders.length})
+          </button>
+          <button
+            className={`chip ${tab === 'loading' ? 'active' : ''}`}
+            onClick={() => setTab('loading')}
+          >
+            Godown Loading Sheet
+          </button>
+          <button
+            className={`chip ${tab === 'control' ? 'active' : ''}`}
+            onClick={() => setTab('control')}
+          >
+            Capacity Control
+          </button>
+        </div>
+      </div>
+
+      <div className="kpi-grid no-print">
+        <div className="kpi-card">
+          <span style={{ fontSize: 12.5, color: '#6b7280', fontWeight: 700 }}>Pending Requests</span>
+          <strong style={{ color: pendingCount > 0 ? '#d71920' : '#111827' }}>{pendingCount}</strong>
+        </div>
+        <div className="kpi-card">
+          <span style={{ fontSize: 12.5, color: '#6b7280', fontWeight: 700 }}>Active Deliveries</span>
+          <strong>{activeOrders.length}</strong>
+        </div>
+        <div className="kpi-card">
+          <span style={{ fontSize: 12.5, color: '#6b7280', fontWeight: 700 }}>Today&apos;s Cap</span>
+          <strong>
+            {todayCount} / {config.maxDeliveriesPerDay}
+          </strong>
+        </div>
+        <div className="kpi-card">
+          <span style={{ fontSize: 12.5, color: '#6b7280', fontWeight: 700 }}>Today&apos;s Revenue</span>
+          <strong style={{ color: '#16a34a' }}>{formatPrice(todayRevenue)}</strong>
+        </div>
+      </div>
+
+      {tab === 'queue' ? (
+        <div>
+          <div className="chips no-print" style={{ marginBottom: 16 }}>
+            {(['All', 'Order Placed', 'Processing', 'Out for Delivery'] as const).map((s) => (
+              <button
+                key={s}
+                className={`chip ${filter === s ? 'active' : ''}`}
+                onClick={() => setFilter(s)}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+
+          {visibleQueue.length === 0 ? (
+            <div className="order-card" style={{ textAlign: 'center', color: '#6b7280' }}>
+              No active deliveries in this status.
+            </div>
+          ) : (
+            visibleQueue.map((order) => (
+              <OrderRowCard key={order.id} order={order} onAdvance={() => advance(order)} />
+            ))
+          )}
+        </div>
+      ) : null}
+
+      {tab === 'history' ? (
+        <div>
+          {deliveredOrders.length === 0 ? (
+            <div className="order-card" style={{ textAlign: 'center', color: '#6b7280' }}>
+              No delivered orders yet.
+            </div>
+          ) : (
+            deliveredOrders.map((order) => <OrderRowCard key={order.id} order={order} />)
+          )}
+        </div>
+      ) : null}
+
+      {tab === 'loading' ? (
+        <div className="table-card" style={{ padding: 20 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+            <div>
+              <h2 style={{ fontSize: 20, fontWeight: 800 }}>Godown Van Loading Sheet</h2>
+              <p style={{ fontSize: 13, color: '#6b7280' }}>
+                Combined cases across all active deliveries ({activeOrders.length} shops)
+              </p>
+            </div>
+            <button className="btn btn-dark no-print" onClick={() => window.print()}>
+              <Printer size={16} /> Print Sheet
+            </button>
+          </div>
+          <table className="rate-table">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Pack Size</th>
+                <th>Total Cases to Load</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loadingSheet.items.map((row) => (
+                <tr key={`${row.name}-${row.pack}`}>
+                  <td style={{ fontWeight: 700 }}>{row.name}</td>
+                  <td>
+                    <span style={{ background: '#fdecee', color: '#d71920', padding: '2px 8px', borderRadius: 6, fontSize: 12, fontWeight: 800 }}>
+                      {row.pack}
+                    </span>
+                  </td>
+                  <td style={{ fontWeight: 800 }}>{row.qty} cases</td>
+                </tr>
+              ))}
+              {loadingSheet.freeWater > 0 ? (
+                <tr>
+                  <td style={{ fontWeight: 700, color: '#16a34a' }}>Free Kinley Water Bottles</td>
+                  <td>Complimentary Offer</td>
+                  <td style={{ fontWeight: 800, color: '#16a34a' }}>{loadingSheet.freeWater} bottles</td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+
+      {tab === 'control' ? (
+        <div className="info-card" style={{ maxWidth: 520 }}>
+          <h2 style={{ fontSize: 18, fontWeight: 800 }}>Daily Delivery Controls</h2>
+          <label style={{ fontSize: 13, fontWeight: 700 }}>
+            Max Deliveries Per Day
+            <input
+              className="input"
+              style={{ marginTop: 6 }}
+              type="number"
+              value={maxLimit}
+              onChange={(e) => setMaxLimit(e.target.value)}
+            />
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, fontWeight: 700 }}>
+            <input
+              type="checkbox"
+              checked={config.acceptingOrders}
+              onChange={(e) => setConfig({ ...config, acceptingOrders: e.target.checked })}
+            />
+            Accepting New Retailer Orders
+          </label>
+          <button className="btn btn-primary" onClick={handleSaveConfig} disabled={saving}>
+            {saving ? 'Saving...' : 'Save Delivery Settings'}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function OrderRowCard({ order, onAdvance }: { order: Order; onAdvance?: () => void }) {
+  const actionLabel =
+    order.status === 'Order Placed'
+      ? 'Accept Order'
+      : order.status === 'Processing'
+        ? 'Out for Delivery'
+        : order.status === 'Out for Delivery'
+          ? 'Mark Delivered'
+          : null;
+
+  const statusClass =
+    order.status === 'Delivered'
+      ? 'status-delivered'
+      : order.status === 'Order Placed'
+        ? 'status-placed'
+        : 'status-progress';
+
+  return (
+    <div className="order-card">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+        <div>
+          <h3 style={{ fontSize: 18, fontWeight: 800 }}>{order.address.shopName}</h3>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 13, color: '#4b5563', marginTop: 4 }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: '#d71920', fontWeight: 700 }}>
+              <MapPin size={14} /> {order.retailerVillage || order.address.addressLine}
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <Phone size={14} /> {order.address.phone}
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <Clock size={14} /> {order.dateLabel} {order.timeLabel ? `at ${order.timeLabel}` : ''} • {order.deliverySlot}
+            </span>
+          </div>
+        </div>
+        <span className={`status-pill ${statusClass}`}>{order.status}</span>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 10, marginTop: 14 }}>
+        {order.items.map((item) => (
+          <div
+            key={item.variantId}
+            style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#f9fafb', padding: 10, borderRadius: 10, border: '1px solid #e5e7eb' }}
+          >
+            <img src={getImageUrl(item.imageKey)} alt={item.name} style={{ width: 34, height: 40, objectFit: 'contain' }} />
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 13.5, fontWeight: 800 }}>
+                {item.name}{' '}
+                <span style={{ background: '#fdecee', color: '#d71920', padding: '1px 6px', borderRadius: 4, fontSize: 11 }}>
+                  {item.pack}
+                </span>
+              </div>
+              <div style={{ fontSize: 12, color: '#6b7280' }}>
+                {item.quantity} cases × {formatPrice(item.price)}
+              </div>
+            </div>
+            <strong style={{ fontSize: 13.5 }}>{formatPrice(item.price * item.quantity)}</strong>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 14, paddingTop: 12, borderTop: '1px solid #e5e7eb' }}>
+        <strong style={{ fontSize: 16 }}>
+          {order.paymentMethod} • {formatPrice(order.total)}
+        </strong>
+        {actionLabel && onAdvance ? (
+          <button className="btn btn-primary btn-sm" onClick={onAdvance}>
+            <Truck size={15} /> {actionLabel}
+          </button>
+        ) : (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#16a34a', fontWeight: 800, fontSize: 13 }}>
+            <CheckCircle2 size={16} /> Completed
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
