@@ -43,7 +43,8 @@ function getBadgeColors(status: OrderStatus) {
 
 export default function AdminOrdersScreen() {
   const { signOut } = useAuth();
-  const { allOrders, deliveryConfig, todayOrderCount, updateOrderStatus } = useCart();
+  const { allOrders, deliveryConfig, todayOrderCount, updateOrderStatus, verifyOrderPayment } =
+    useCart();
   const [filter, setFilter] = useState<'All' | OrderStatus>('All');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [inspectTarget, setInspectTarget] = useState<{
@@ -244,10 +245,27 @@ export default function AdminOrdersScreen() {
               </View>
 
               <View style={styles.cardFooter}>
-                <View>
+                <View style={styles.footerLeft}>
                   <Text style={styles.totalLabel}>
                     {order.paymentMethod} • {formatPrice(order.total)}
                   </Text>
+                  {order.paymentMethod === 'UPI' ? (
+                    <View style={styles.upiMetaRow}>
+                      {order.upiRef ? (
+                        <Text style={styles.upiRefText}>UTR: {order.upiRef}</Text>
+                      ) : null}
+                      {order.paymentVerified ? (
+                        <Text style={styles.upiVerifiedText}>Verified ✓</Text>
+                      ) : (
+                        <TouchableOpacity
+                          style={styles.verifyBtn}
+                          onPress={() => verifyOrderPayment(order.id, true)}
+                        >
+                          <Text style={styles.verifyBtnText}>Verify UPI</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  ) : null}
                 </View>
 
                 {action ? (
@@ -500,6 +518,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   totalLabel: { fontSize: 14, fontWeight: '900', color: colors.textPrimary },
+  footerLeft: { flex: 1, paddingRight: 8 },
+  upiMetaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 4 },
+  upiRefText: { fontSize: 11.5, fontWeight: '700', color: colors.textSecondary },
+  upiVerifiedText: { fontSize: 11.5, fontWeight: '800', color: colors.success },
+  verifyBtn: {
+    backgroundColor: colors.warningSoft,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radii.sm,
+  },
+  verifyBtnText: { fontSize: 11, fontWeight: '800', color: '#92400E' },
   actionBtn: {
     backgroundColor: colors.primary,
     borderRadius: radii.md,

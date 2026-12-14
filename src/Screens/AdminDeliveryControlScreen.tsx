@@ -28,6 +28,7 @@ export default function AdminDeliveryControlScreen() {
   );
   const [acceptingOrders, setAcceptingOrders] = useState(deliveryConfig.acceptingOrders);
   const [closedSlots, setClosedSlots] = useState<string[]>(deliveryConfig.closedSlots);
+  const [upiId, setUpiId] = useState(deliveryConfig.upiId ?? '9705567345@ybl');
   const [saving, setSaving] = useState(false);
 
   const loadingSummary = useMemo(() => {
@@ -67,6 +68,7 @@ export default function AdminDeliveryControlScreen() {
         maxDeliveriesPerDay: parsed,
         acceptingOrders,
         closedSlots,
+        upiId: upiId.trim() || '9705567345@ybl',
       });
       Alert.alert(
         'Delivery Settings Saved',
@@ -136,6 +138,16 @@ export default function AdminDeliveryControlScreen() {
               thumbColor={acceptingOrders ? colors.primary : colors.textMuted}
             />
           </View>
+
+          <Text style={styles.upiFieldLabel}>Agency UPI ID (for Retailer Payments)</Text>
+          <TextInput
+            value={upiId}
+            onChangeText={setUpiId}
+            placeholder="e.g. 9705567345@ybl"
+            placeholderTextColor={colors.placeholder}
+            autoCapitalize="none"
+            style={styles.upiFieldInput}
+          />
         </View>
 
         {/* Slot Availability */}
@@ -275,6 +287,24 @@ const styles = StyleSheet.create({
   switchCopy: { flex: 1, paddingRight: 12 },
   switchTitle: { fontSize: 14, fontWeight: '800', color: colors.textPrimary },
   switchSub: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  upiFieldLabel: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: colors.textPrimary,
+    marginTop: 14,
+    marginBottom: 6,
+  },
+  upiFieldInput: {
+    height: 44,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.inputBg,
+    paddingHorizontal: 12,
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
   slotRow: {
     flexDirection: 'row',
     alignItems: 'center',
