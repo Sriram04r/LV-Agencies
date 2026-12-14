@@ -114,6 +114,7 @@ const imageMap: Record<string, ImageSourcePropType> = {
   'water-500': productImages.water500,
   'water-1l': productImages.water1L,
   'water-2l': productImages.water2L,
+  'kinley-soda-main': productImages.kinleySodaCategory,
   'soda-200-rgb': productImages.soda200Rgb,
   'soda-250': productImages.soda250,
   'soda-750': productImages.soda750,
@@ -138,7 +139,7 @@ export function getProductImage(nameOrKey: string): ImageSourcePropType {
   if (key.includes('pulpy') || key.includes('minute')) return productImages.pulpyMain;
   if (key.includes('jeera')) return productImages.jeeraSoda250;
   if (key.includes('nimma')) return productImages.nimmaSoda250;
-  if (key.includes('soda')) return productImages.soda750;
+  if (key.includes('soda')) return productImages.kinleySodaCategory;
   if (key.includes('water') || key.includes('kinley')) return productImages.kinleyWaterCategory;
   return productImages.cocaCola1L;
 }

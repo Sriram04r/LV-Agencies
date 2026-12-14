@@ -12,6 +12,7 @@ import {
   subscribeProducts,
   subscribeRetailerOrders,
   updateOrderStatusInFirestore,
+  verifyOrderPaymentInFirestore,
 } from '../Services/firestoreService';
 import { sendExpoPushNotifications } from '../Services/notificationService';
 import { useAuth } from './AuthContext';
@@ -197,7 +198,7 @@ const demoProducts: Product[] = [
     category: 'Soda',
     price: 205,
     tone: '#0D47A1',
-    imageKey: 'soda-750',
+    imageKey: 'kinley-soda-main',
     inStock: true,
     variants: [
       { id: 'soda-200-rgb', label: '200 ml RGB', imageKey: 'soda-200-rgb', price: 205 },
@@ -317,6 +318,7 @@ const DEFAULT_DELIVERY_CONFIG: DeliveryConfig = {
   maxDeliveriesPerDay: 25,
   acceptingOrders: true,
   closedSlots: [],
+  upiId: '9705567345@ybl',
 };
 
 export interface CartEntry {
@@ -357,7 +359,8 @@ interface CartContextValue {
   setDeliverySlot: (slot: string) => void;
   updateDeliveryConfig: (nextConfig: DeliveryConfig) => Promise<void>;
   updateOrderStatus: (orderId: string, status: OrderStatus) => Promise<void>;
-  placeOrder: (paymentMethod: PaymentMethodType) => Promise<Order>;
+  verifyOrderPayment: (orderId: string, verified: boolean) => Promise<void>;
+  placeOrder: (paymentMethod: PaymentMethodType, upiRef?: string) => Promise<Order>;
   reorderItems: (order: Order) => void;
   latestAlertOrder: Order | null;
   dismissAlertOrder: () => void;
@@ -397,6 +400,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         maxDeliveriesPerDay: liveConfig.maxDeliveriesPerDay ?? 25,
         acceptingOrders: liveConfig.acceptingOrders ?? true,
         closedSlots: liveConfig.closedSlots ?? [],
+        upiId: liveConfig.upiId ?? '9705567345@ybl',
       });
     });
   }, []);
@@ -631,7 +635,20 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function placeOrder(paymentMethod: PaymentMethodType): Promise<Order> {
+  async function verifyOrderPayment(orderId: string, verified: boolean) {
+    setAllOrders((current) =>
+      current.map((o) => (o.id === orderId ? { ...o, paymentVerified: verified } : o)),
+    );
+    setOrders((current) =>
+      current.map((o) => (o.id === orderId ? { ...o, paymentVerified: verified } : o)),
+    );
+    await verifyOrderPaymentInFirestore(orderId, verified);
+  }
+
+  async function placeOrder(
+    paymentMethod: PaymentMethodType,
+    upiRef?: string,
+  ): Promise<Order> {
     const items: OrderItem[] = cartEntries.map((entry) => {
       const base: OrderItem = {
         variantId: entry.variantId,
@@ -668,6 +685,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       deliveryCharge,
       total: cartTotal,
       paymentMethod,
+      ...(upiRef?.trim() ? { upiRef: upiRef.trim(), paymentVerified: false } : {}),
       address: selectedAddress,
       deliverySlot,
     };
@@ -744,6 +762,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         setDeliverySlot,
         updateDeliveryConfig,
         updateOrderStatus,
+        verifyOrderPayment,
         placeOrder,
         reorderItems,
         latestAlertOrder,

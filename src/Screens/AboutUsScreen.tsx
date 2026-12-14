@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   Image,
   Linking,
@@ -6,6 +7,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  type ImageSourcePropType,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -14,8 +16,9 @@ import BrandLogo from '../components/common/BrandLogo';
 import ScreenHeader from '../components/common/ScreenHeader';
 import { useCart } from '../context/CartContext';
 import type { MainStackParamList } from '../Navigation/Mainnavigator';
+import { subscribeVillages } from '../Services/firestoreService';
 import { colors, radii } from '../theme/theme';
-import { formatPrice } from '../types/models';
+import { DEFAULT_VILLAGES, formatPrice } from '../types/models';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'AboutUs'>;
 
@@ -31,8 +34,44 @@ const BRAND_SHOWCASE = [
   { name: 'Kinley Soda', image: productImages.kinleySodaCategory },
 ];
 
+const VILLAGE_META: Record<string, { image: ImageSourcePropType; areas: string }> = {
+  undrajavaram: {
+    image: require('../assets/images/villages/undrajavaram.jpg'),
+    areas: 'Veera Raghava Nagar, Z.P. High School Rd, Main Road',
+  },
+  palangi: {
+    image: require('../assets/images/villages/palangi.jpg'),
+    areas: 'Main Road, Bazar Centre, Kirana Market',
+  },
+  chivatam: {
+    image: require('../assets/images/villages/chivatam.jpg'),
+    areas: 'Main Market Road, Railway Gate, Kirana Bazar',
+  },
+  savaram: {
+    image: require('../assets/images/villages/savaram.jpg'),
+    areas: 'Canal Road, Village Centre, Main Street',
+  },
+  mortha: {
+    image: require('../assets/images/villages/mortha.jpg'),
+    areas: 'Main Bazar, Temple Street, Panchayat Centre',
+  },
+  velagadurru: {
+    image: require('../assets/images/villages/velagadurru.jpg'),
+    areas: 'Canal Bank Road, Main Road, Bus Stop Centre',
+  },
+  taatiparru: {
+    image: require('../assets/images/villages/taatiparru.jpg'),
+    areas: 'Main Junction, Market Road, Bus Stand Area',
+  },
+};
+
 export default function AboutUsScreen({ navigation }: Props) {
   const { products } = useCart();
+  const [villages, setVillages] = useState<string[]>(DEFAULT_VILLAGES);
+
+  useEffect(() => {
+    return subscribeVillages(setVillages);
+  }, []);
 
   function openCall() {
     Linking.openURL('tel:+919705567345').catch(() => {});
@@ -184,6 +223,41 @@ export default function AboutUsScreen({ navigation }: Props) {
               </View>
             ))}
           </View>
+        </View>
+
+        {/* Villages Under LV Agencies */}
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Villages Under LV Agencies</Text>
+          <Text style={styles.sectionSub}>
+            Direct wholesale delivery across {villages.length} authorized villages
+          </Text>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.villageCardsRow}
+          >
+            {villages.map((village, idx) => {
+              const info = VILLAGE_META[village.trim().toLowerCase()] ?? {
+                image: productImages.heroBanner,
+                areas: 'Main Bazar & Surrounding Kirana Shops',
+              };
+              return (
+                <View key={village} style={styles.villageCard}>
+                  <Image source={info.image} style={styles.villageImg} resizeMode="cover" />
+                  <View style={styles.routeBadge}>
+                    <Text style={styles.routeBadgeText}>Route {idx + 1}</Text>
+                  </View>
+                  <View style={styles.villageBody}>
+                    <Text style={styles.villageName}>{village}</Text>
+                    <Text style={styles.villageAreas} numberOfLines={2}>
+                      {info.areas}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+          </ScrollView>
         </View>
 
         {/* Godown Address, Timings & GST */}
@@ -529,5 +603,49 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontSize: 13,
     fontWeight: '800',
+  },
+  villageCardsRow: {
+    gap: 12,
+    paddingRight: 4,
+  },
+  villageCard: {
+    width: 196,
+    backgroundColor: colors.inputBg,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.divider,
+    overflow: 'hidden',
+  },
+  villageImg: {
+    width: '100%',
+    height: 108,
+  },
+  routeBadge: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    backgroundColor: 'rgba(17, 24, 39, 0.85)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radii.pill,
+  },
+  routeBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  villageBody: {
+    padding: 10,
+  },
+  villageName: {
+    fontSize: 14.5,
+    fontWeight: '900',
+    color: colors.textPrimary,
+  },
+  villageAreas: {
+    fontSize: 11.5,
+    color: colors.textSecondary,
+    marginTop: 3,
+    lineHeight: 16,
   },
 });
