@@ -18,15 +18,58 @@ import PhoneEmulatorDemo from './components/PhoneEmulatorDemo';
 import RetailerPortal from './components/RetailerPortal';
 import { getImageUrl, PRODUCTS_CATALOG } from './data/catalog';
 import {
+  DEFAULT_VILLAGES,
   getRetailerProfile,
   isAdminRetailer,
   logoutUser,
   subscribeAuth,
+  subscribeVillages,
 } from './services/agencyService';
 import { formatPrice, type RetailerProfile } from './types';
 
 const ANDROID_APK_URL =
   'https://expo.dev/accounts/sriram153/projects/lv-agencies-mobile/builds/bceff983-1c97-4b14-b8cc-21172d4cf935';
+
+const VILLAGE_META: Record<string, { image: string; areas: string }> = {
+  undrajavaram: {
+    image: '/images/villages/undrajavaram.jpg',
+    areas: 'Veera Raghava Nagar, Z.P. High School Rd, Main Road',
+  },
+  palangi: {
+    image: '/images/villages/palangi.jpg',
+    areas: 'Main Road, Bazar Centre, Kirana Market',
+  },
+  chivatam: {
+    image: '/images/villages/chivatam.jpg',
+    areas: 'Main Market Road, Railway Gate, Kirana Bazar',
+  },
+  savaram: {
+    image: '/images/villages/savaram.jpg',
+    areas: 'Canal Road, Village Centre, Main Street',
+  },
+  mortha: {
+    image: '/images/villages/mortha.jpg',
+    areas: 'Main Bazar, Temple Street, Panchayat Centre',
+  },
+  velagadurru: {
+    image: '/images/villages/velagadurru.jpg',
+    areas: 'Canal Bank Road, Main Road, Bus Stop Centre',
+  },
+  taatiparru: {
+    image: '/images/villages/taatiparru.jpg',
+    areas: 'Main Junction, Market Road, Bus Stand Area',
+  },
+};
+
+function getVillageInfo(name: string) {
+  const key = name.trim().toLowerCase();
+  return (
+    VILLAGE_META[key] ?? {
+      image: '/images/coco cola.jpg',
+      areas: 'Main Bazar, Bus Stand & Surrounding Kirana Shops',
+    }
+  );
+}
 
 export default function App() {
   const [uid, setUid] = useState<string | null>(null);
@@ -34,6 +77,11 @@ export default function App() {
   const [authOpen, setAuthOpen] = useState(false);
   const [category, setCategory] = useState('All');
   const [portalView, setPortalView] = useState<'website' | 'portal'>('website');
+  const [villages, setVillages] = useState<string[]>(DEFAULT_VILLAGES);
+
+  useEffect(() => {
+    return subscribeVillages(setVillages);
+  }, []);
 
   useEffect(() => {
     return subscribeAuth(async (user) => {
@@ -83,6 +131,7 @@ export default function App() {
             <nav className="nav-links">
               <a href="#products">Products</a>
               <a href="#rates">Rate Card</a>
+              <a href="#villages">Villages</a>
               <a href="#godown">Godown &amp; Map</a>
             </nav>
           ) : null}
@@ -271,6 +320,46 @@ export default function App() {
                     )}
                   </tbody>
                 </table>
+              </div>
+            </div>
+          </section>
+
+          {/* Villages We Serve */}
+          <section id="villages" className="section">
+            <div className="container">
+              <div className="section-header">
+                <div>
+                  <div className="section-kicker">Delivery Territory</div>
+                  <h2 className="section-title">Villages Under LV Agencies</h2>
+                  <p className="section-sub">
+                    Direct wholesale beverage supply across {villages.length} authorized villages
+                    around Undrajavaram &amp; Tanuku
+                  </p>
+                </div>
+              </div>
+
+              <div className="villages-grid">
+                {villages.map((village, idx) => {
+                  const info = getVillageInfo(village);
+                  return (
+                    <div key={village} className="village-card">
+                      <div className="village-img-wrap">
+                        <img src={info.image} alt={`${village} main area`} />
+                        <span className="village-route-badge">Route {idx + 1}</span>
+                      </div>
+                      <div className="village-card-body">
+                        <div className="village-card-top">
+                          <h3 className="village-card-name">{village}</h3>
+                          <MapPin size={16} color="#d71920" />
+                        </div>
+                        <p className="village-card-areas">{info.areas}</p>
+                        <p className="village-card-sub">
+                          Authorized Retailer Supply • East Godavari, AP
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </section>

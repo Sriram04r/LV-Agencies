@@ -40,6 +40,7 @@ export const IMAGE_PATHS: Record<string, string> = {
   'water-500': '/images/Water 500ml.png',
   'water-1l': '/images/Water 1l.png',
   'water-2l': '/images/Water 2l.png',
+  'kinley-soda-main': '/images/kinley soda.jpeg',
   'soda-200-rgb': '/images/Kinley soda 200ml rgb.png',
   'soda-250': '/images/Kinley soda 250ml.png',
   'soda-750': '/images/Kinley Soda 750ml.png',
@@ -225,7 +226,7 @@ export const PRODUCTS_CATALOG: Product[] = [
     category: 'Soda',
     price: 205,
     tone: '#0D47A1',
-    imageKey: 'soda-750',
+    imageKey: 'kinley-soda-main',
     inStock: true,
     variants: [
       { id: 'soda-200-rgb', label: '200 ml RGB', imageKey: 'soda-200-rgb', price: 205 },

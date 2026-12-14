@@ -235,3 +235,28 @@ export async function saveDeliveryConfig(config: DeliveryConfig): Promise<void> 
     { merge: true },
   );
 }
+
+export const DEFAULT_VILLAGES = [
+  'Undrajavaram',
+  'Palangi',
+  'Chivatam',
+  'Savaram',
+  'Mortha',
+  'Velagadurru',
+  'Taatiparru',
+];
+
+export function subscribeVillages(onVillages: (villages: string[]) => void): () => void {
+  if (!isFirebaseConfigured || !db) return () => {};
+  return onSnapshot(
+    doc(db, 'config', 'villages'),
+    (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.data() as { list?: string[] };
+      if (Array.isArray(data.list) && data.list.length > 0) {
+        onVillages(data.list);
+      }
+    },
+    () => {},
+  );
+}
