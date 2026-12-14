@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -16,7 +16,9 @@ import ScreenHeader from '../components/common/ScreenHeader';
 import WaveHeader from '../components/common/WaveHeader';
 import { useAuth } from '../context/AuthContext';
 import type { AuthStackParamList } from '../Navigation/Authnavigation';
+import { subscribeVillages } from '../Services/firestoreService';
 import { colors, radii } from '../theme/theme';
+import { DEFAULT_VILLAGES } from '../types/models';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'RetailerRegistration'>;
 
@@ -34,10 +36,20 @@ export default function RetailerRegistrationScreen({ navigation, route }: Props)
   const [shopName, setShopName] = useState('');
   const [shopType, setShopType] = useState(SHOP_TYPES[0]);
   const [showShopTypes, setShowShopTypes] = useState(false);
+  const [villages, setVillages] = useState<string[]>(DEFAULT_VILLAGES);
+  const [village, setVillage] = useState(DEFAULT_VILLAGES[0]);
+  const [showVillages, setShowVillages] = useState(false);
   const [gstNumber, setGstNumber] = useState('');
   const [shopAddress, setShopAddress] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    return subscribeVillages((live) => {
+      setVillages(live);
+      if (!live.includes(village)) setVillage(live[0]);
+    });
+  }, [village]);
 
   async function handleRegister() {
     const digits = phone.replace(/\D/g, '');
@@ -62,7 +74,10 @@ export default function RetailerRegistrationScreen({ navigation, route }: Props)
       shopName: shopName.trim(),
       shopType,
       gstNumber: gstNumber.trim() || undefined,
-      shopAddress: shopAddress.trim(),
+      village,
+      shopAddress: shopAddress.trim().toLowerCase().includes(village.toLowerCase())
+        ? shopAddress.trim()
+        : `${shopAddress.trim()}, ${village}`,
     };
 
     try {
@@ -185,6 +200,38 @@ export default function RetailerRegistrationScreen({ navigation, route }: Props)
                       ]}
                     >
                       {type}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            ) : null}
+
+            <TouchableOpacity
+              style={styles.selectBox}
+              onPress={() => setShowVillages((prev) => !prev)}
+            >
+              <Text style={styles.selectText}>Village: {village}</Text>
+              <Text style={styles.chevron}>{showVillages ? '▲' : '▼'}</Text>
+            </TouchableOpacity>
+
+            {showVillages ? (
+              <View style={styles.dropdown}>
+                {villages.map((v) => (
+                  <TouchableOpacity
+                    key={v}
+                    style={styles.dropdownItem}
+                    onPress={() => {
+                      setVillage(v);
+                      setShowVillages(false);
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.dropdownText,
+                        village === v && styles.dropdownTextActive,
+                      ]}
+                    >
+                      {v}
                     </Text>
                   </TouchableOpacity>
                 ))}

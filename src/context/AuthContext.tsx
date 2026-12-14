@@ -9,6 +9,7 @@ import {
 } from '../Services/authService';
 import { isFirebaseConfigured } from '../Services/firebase';
 import {
+  findRetailerByPhone,
   getRetailerProfile,
   saveAdminPushToken,
   savePhoneAuthLookup,
@@ -45,6 +46,7 @@ interface AuthContextValue {
   completeRegistration: (profile: RetailerProfile, password?: string) => Promise<void>;
   updateRetailerProfile: (updated: RetailerProfile) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
+  completePhoneOtpLogin: (mobile: string) => Promise<void>;
   signInDemo: () => void;
   signOut: () => Promise<void>;
 }
@@ -193,6 +195,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const fullProfile: RetailerProfile = {
         ...profile,
         role,
+        approvalStatus: role === 'admin' ? 'approved' : 'pending',
         uid: activeUid ?? undefined,
       };
 
@@ -208,7 +211,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           isDefault: true,
         });
         if (authEmail) {
-          await savePhoneAuthLookup(normalizeCanonicalPhone(profile.phone), authEmail);
+          await savePhoneAuthLookup(normalizeCanonicalPhone(profile.phone), authEmail, activeUid);
         }
         await logoutAuth();
       }
@@ -238,6 +241,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function resetPassword(email: string) {
     await sendPasswordReset(email);
+  }
+
+  async function completePhoneOtpLogin(mobile: string) {
+    const canonical = normalizeCanonicalPhone(mobile);
+    const profile = await findRetailerByPhone(canonical);
+    if (!profile || !profile.uid) {
+      throw new Error('No registered shop found for this mobile number. Please Register first.');
+    }
+    await savePersistedSession({ uid: profile.uid, retailer: profile });
+    setUid(profile.uid);
+    setRetailer(profile);
+    setAdminViewMode(isAdminRetailer(profile) ? 'admin' : 'retailer');
+    setIsRegistered(true);
+    setIsSignedIn(true);
   }
 
   function signInDemo() {
@@ -273,6 +290,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         completeRegistration,
         updateRetailerProfile,
         resetPassword,
+        completePhoneOtpLogin,
         signInDemo,
         signOut,
       }}

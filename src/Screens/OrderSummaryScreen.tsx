@@ -5,6 +5,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import PrimaryButton from '../components/buttons/PrimaryButton';
 import ProductBottleArt from '../components/common/ProductBottleArt';
 import ScreenHeader from '../components/common/ScreenHeader';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import type { MainStackParamList } from '../Navigation/Mainnavigator';
 import { colors, radii } from '../theme/theme';
@@ -13,6 +14,7 @@ import { formatPrice } from '../types/models';
 type Props = NativeStackScreenProps<MainStackParamList, 'OrderSummary'>;
 
 export default function OrderSummaryScreen({ navigation }: Props) {
+  const { retailer } = useAuth();
   const {
     cartEntries,
     freeWaterTotal,
@@ -29,7 +31,9 @@ export default function OrderSummaryScreen({ navigation }: Props) {
 
   const [showSlotPicker, setShowSlotPicker] = useState(false);
   const selectedSlotClosed = deliveryConfig.closedSlots.includes(deliverySlot);
-  const checkoutBlocked = isDailyLimitReached || selectedSlotClosed;
+  const notApproved =
+    retailer?.approvalStatus === 'pending' || retailer?.approvalStatus === 'blocked';
+  const checkoutBlocked = isDailyLimitReached || selectedSlotClosed || notApproved;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
@@ -145,11 +149,15 @@ export default function OrderSummaryScreen({ navigation }: Props) {
         {checkoutBlocked ? (
           <View style={styles.limitAlert}>
             <Text style={styles.limitAlertText}>
-              {!deliveryConfig.acceptingOrders
-                ? 'Orders are currently paused by LV Agencies.'
-                : isDailyLimitReached
-                  ? 'Daily delivery limit reached. Please try again tomorrow.'
-                  : 'Selected delivery slot is full. Please change slot.'}
+              {retailer?.approvalStatus === 'pending'
+                ? 'Your shop registration is pending LV Agencies Admin approval.'
+                : retailer?.approvalStatus === 'blocked'
+                  ? 'Your shop account is blocked. Contact LV Agencies (+91 97055 67345).'
+                  : !deliveryConfig.acceptingOrders
+                    ? 'Orders are currently paused by LV Agencies.'
+                    : isDailyLimitReached
+                      ? 'Daily delivery limit reached. Please try again tomorrow.'
+                      : 'Selected delivery slot is full. Please change slot.'}
             </Text>
           </View>
         ) : null}

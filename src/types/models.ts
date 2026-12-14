@@ -23,22 +23,38 @@ export interface Product {
   active?: boolean;
 }
 
+export type ApprovalStatus = 'approved' | 'pending' | 'blocked';
+
+export const DEFAULT_VILLAGES = [
+  'Undrajavaram',
+  'Palangi',
+  'Chivatam',
+  'Savaram',
+  'Mortha',
+  'Velagadurru',
+  'Taatiparru',
+];
+
 export interface RetailerProfile {
   uid?: string;
   role?: 'admin' | 'retailer';
+  approvalStatus?: ApprovalStatus;
   fullName: string;
   phone: string;
   email?: string;
   shopName: string;
   shopType: string;
   gstNumber?: string;
+  village?: string;
   shopAddress: string;
+  passwordResetRequestedAt?: string;
 }
 
 export interface DeliveryConfig {
   maxDeliveriesPerDay: number;
   acceptingOrders: boolean;
   closedSlots: string[];
+  upiId?: string;
 }
 
 export interface DeliveryAddress {
@@ -81,6 +97,8 @@ export interface Order {
   deliveryCharge: number;
   total: number;
   paymentMethod: PaymentMethodType;
+  upiRef?: string;
+  paymentVerified?: boolean;
   address: DeliveryAddress;
   deliverySlot: string;
 }

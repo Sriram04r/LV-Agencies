@@ -179,6 +179,17 @@ export default function HomeDashboardScreen({ navigation }: Props) {
             </Text>
           </View>
 
+          {/* Approval Status Banner */}
+          {retailer?.approvalStatus === 'pending' || retailer?.approvalStatus === 'blocked' ? (
+            <View style={styles.approvalBanner}>
+              <Text style={styles.approvalBannerText}>
+                {retailer.approvalStatus === 'pending'
+                  ? 'Account Pending Approval: LV Agencies will approve your shop shortly before you can place orders.'
+                  : 'Account Blocked: Please contact LV Agencies (+91 97055 67345) to reactivate your shop.'}
+              </Text>
+            </View>
+          ) : null}
+
           {/* Hero Banner */}
           <TouchableOpacity
             activeOpacity={0.92}
@@ -485,6 +496,20 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.textSecondary,
     marginTop: 2,
+  },
+  approvalBanner: {
+    backgroundColor: colors.warningSoft,
+    borderWidth: 1,
+    borderColor: colors.warning,
+    borderRadius: radii.md,
+    padding: 12,
+    marginBottom: 12,
+  },
+  approvalBannerText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#92400E',
+    lineHeight: 18,
   },
   heroWrap: {
     borderRadius: radii.lg,

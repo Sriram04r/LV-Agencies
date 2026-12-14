@@ -8,11 +8,13 @@ import AdminDashboardScreen from '../Screens/AdminDashboardScreen';
 import AdminDeliveryControlScreen from '../Screens/AdminDeliveryControlScreen';
 import AdminHistoryScreen from '../Screens/AdminHistoryScreen';
 import AdminOrdersScreen from '../Screens/AdminOrdersScreen';
+import AdminRetailersScreen from '../Screens/AdminRetailersScreen';
 import { colors } from '../theme/theme';
 
 export type AdminTabParamList = {
   Dashboard: undefined;
   Deliveries: undefined;
+  Retailers: undefined;
   History: undefined;
   Control: undefined;
 };
@@ -23,7 +25,7 @@ function AdminTabIcon({
   name,
   focused,
 }: {
-  name: 'dashboard' | 'deliveries' | 'history' | 'control';
+  name: 'dashboard' | 'deliveries' | 'retailers' | 'history' | 'control';
   focused: boolean;
 }) {
   const color = focused ? colors.primary : colors.textMuted;
@@ -38,6 +40,9 @@ function AdminTabIcon({
           size={23}
           color={color}
         />
+      ) : null}
+      {name === 'retailers' ? (
+        <Ionicons name={focused ? 'people' : 'people-outline'} size={22} color={color} />
       ) : null}
       {name === 'history' ? (
         <Ionicons name={focused ? 'time' : 'time-outline'} size={22} color={color} />
@@ -87,6 +92,13 @@ export default function AdminNavigator() {
         component={AdminOrdersScreen}
         options={{
           tabBarIcon: ({ focused }) => <AdminTabIcon name="deliveries" focused={focused} />,
+        }}
+      />
+      <Tab.Screen
+        name="Retailers"
+        component={AdminRetailersScreen}
+        options={{
+          tabBarIcon: ({ focused }) => <AdminTabIcon name="retailers" focused={focused} />,
         }}
       />
       <Tab.Screen

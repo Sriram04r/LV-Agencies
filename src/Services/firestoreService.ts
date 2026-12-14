@@ -13,6 +13,7 @@ import {
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from './firebase';
 import type {
+  ApprovalStatus,
   DeliveryAddress,
   DeliveryConfig,
   Order,
@@ -48,13 +49,39 @@ export async function getAuthEmailByPhone(canonicalPhone: string): Promise<strin
 export async function savePhoneAuthLookup(
   canonicalPhone: string,
   authEmail: string,
+  uid?: string,
 ): Promise<void> {
   if (!isFirebaseConfigured || !db || !canonicalPhone) return;
-  await setDoc(
-    doc(db, 'retailerLookup', canonicalPhone),
-    { authEmail, updatedAt: serverTimestamp() },
-    { merge: true },
-  );
+  const payload: Record<string, unknown> = {
+    authEmail,
+    updatedAt: serverTimestamp(),
+  };
+  if (uid) payload.uid = uid;
+  await setDoc(doc(db, 'retailerLookup', canonicalPhone), payload, { merge: true });
+}
+
+export async function findRetailerByPhone(
+  canonicalPhone: string,
+): Promise<RetailerProfile | null> {
+  if (!isFirebaseConfigured || !db || !canonicalPhone) return null;
+  const lookupSnap = await getDoc(doc(db, 'retailerLookup', canonicalPhone));
+  if (lookupSnap.exists()) {
+    const data = lookupSnap.data() as { uid?: string };
+    if (data.uid) {
+      const profile = await getRetailerProfile(data.uid);
+      if (profile) return profile;
+    }
+  }
+  const allSnap = await getDocs(collection(db, 'retailers'));
+  for (const d of allSnap.docs) {
+    const r = d.data() as Omit<RetailerProfile, 'uid'>;
+    const digits = String(r.phone ?? '').replace(/\D/g, '');
+    const normalized = digits.length > 10 && digits.startsWith('91') ? digits.slice(-10) : digits;
+    if (normalized === canonicalPhone) {
+      return { uid: d.id, ...r };
+    }
+  }
+  return null;
 }
 
 export async function getRetailerProfile(uid: string): Promise<RetailerProfile | null> {
@@ -180,6 +207,17 @@ export async function updateOrderStatusInFirestore(
   });
 }
 
+export async function verifyOrderPaymentInFirestore(
+  orderId: string,
+  paymentVerified: boolean,
+): Promise<void> {
+  if (!isFirebaseConfigured || !db) return;
+  await updateDoc(doc(db, 'orders', orderId), {
+    paymentVerified,
+    updatedAt: serverTimestamp(),
+  });
+}
+
 export function subscribeDeliveryConfig(
   onConfig: (config: DeliveryConfig) => void,
 ): () => void {
@@ -246,4 +284,77 @@ export async function getRetailerPushToken(uid: string): Promise<string | null> 
   if (!snap.exists()) return null;
   const data = snap.data() as { pushToken?: string };
   return data.pushToken ?? null;
+}
+
+export function subscribeAllRetailers(
+  onRetailers: (retailers: RetailerProfile[]) => void,
+): () => void {
+  if (!isFirebaseConfigured || !db) return () => {};
+  return onSnapshot(
+    collection(db, 'retailers'),
+    (snapshot) => {
+      const list = snapshot.docs
+        .map((d) => ({
+          uid: d.id,
+          ...(d.data() as Omit<RetailerProfile, 'uid'>),
+        }))
+        .filter((r) => r.role !== 'admin')
+        .sort((a, b) => (a.shopName || '').localeCompare(b.shopName || ''));
+      onRetailers(list);
+    },
+    () => {
+      // Ignore permission errors silently.
+    },
+  );
+}
+
+export async function updateRetailerApproval(
+  uid: string,
+  approvalStatus: ApprovalStatus,
+): Promise<void> {
+  if (!isFirebaseConfigured || !db || !uid) return;
+  await updateDoc(doc(db, 'retailers', uid), {
+    approvalStatus,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export function subscribeVillages(onVillages: (villages: string[]) => void): () => void {
+  if (!isFirebaseConfigured || !db) return () => {};
+  return onSnapshot(
+    doc(db, 'config', 'villages'),
+    (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.data() as { list?: string[] };
+      if (Array.isArray(data.list) && data.list.length > 0) {
+        onVillages(data.list);
+      }
+    },
+    () => {},
+  );
+}
+
+export async function saveVillagesList(list: string[]): Promise<void> {
+  if (!isFirebaseConfigured || !db) return;
+  await setDoc(
+    doc(db, 'config', 'villages'),
+    { list, updatedAt: serverTimestamp() },
+    { merge: true },
+  );
+}
+
+export async function flagRetailerPasswordReset(uid: string): Promise<void> {
+  if (!isFirebaseConfigured || !db || !uid) return;
+  await updateDoc(doc(db, 'retailers', uid), {
+    passwordResetRequestedAt: new Date().toISOString(),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function clearRetailerPasswordReset(uid: string): Promise<void> {
+  if (!isFirebaseConfigured || !db || !uid) return;
+  await updateDoc(doc(db, 'retailers', uid), {
+    passwordResetRequestedAt: '',
+    updatedAt: serverTimestamp(),
+  });
 }
