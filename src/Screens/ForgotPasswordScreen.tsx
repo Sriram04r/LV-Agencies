@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -12,25 +13,34 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import PrimaryButton from '../components/buttons/PrimaryButton';
+import AppIcon from '../components/common/AppIcon';
 import ScreenHeader from '../components/common/ScreenHeader';
 import WaveHeader from '../components/common/WaveHeader';
 import { useAuth } from '../context/AuthContext';
 import type { AuthStackParamList } from '../Navigation/Authnavigation';
+import { normalizeCanonicalPhone } from '../Services/authService';
+import {
+  findRetailerByPhone,
+  flagRetailerPasswordReset,
+  getAdminPushTokens,
+  getAuthEmailByPhone,
+} from '../Services/firestoreService';
+import { sendExpoPushNotifications } from '../Services/notificationService';
 import { colors, radii } from '../theme/theme';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'ForgotPassword'>;
 
 export default function ForgotPasswordScreen({ navigation }: Props) {
   const { resetPassword } = useAuth();
-  const [email, setEmail] = useState('');
+  const [mobile, setMobile] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [sentMessage, setSentMessage] = useState('');
 
-  async function handleSendReset() {
-    const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail || !cleanEmail.includes('@')) {
-      setError('Enter your registered email address.');
+  async function handleResetRequest() {
+    const canonical = normalizeCanonicalPhone(mobile);
+    if (canonical.length < 10) {
+      setError('Enter your registered 10-digit mobile number.');
       return;
     }
 
@@ -38,21 +48,48 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
     setSentMessage('');
     setLoading(true);
     try {
-      await resetPassword(cleanEmail);
+      const [mappedEmail, profile] = await Promise.all([
+        getAuthEmailByPhone(canonical),
+        findRetailerByPhone(canonical),
+      ]);
+
+      const candidateEmail =
+        profile?.email?.trim().toLowerCase() ||
+        (mappedEmail && !mappedEmail.endsWith('@lvagencies.app') ? mappedEmail : '');
+
+      if (!profile && !mappedEmail) {
+        setError('No registered shop found for this mobile number.');
+        return;
+      }
+
+      if (candidateEmail) {
+        await resetPassword(candidateEmail);
+        setSentMessage(
+          `Password reset link sent to ${candidateEmail}. Check your Inbox or Spam folder, set your new password, and return to Login.`,
+        );
+        return;
+      }
+
+      if (profile?.uid) {
+        await flagRetailerPasswordReset(profile.uid);
+        getAdminPushTokens()
+          .then((tokens) =>
+            sendExpoPushNotifications(
+              tokens,
+              `Password Reset Request: ${profile.shopName}`,
+              `${profile.fullName} (+91 ${canonical}) requested password help.`,
+            ),
+          )
+          .catch(() => {});
+      }
+
       setSentMessage(
-        `Password reset link sent to ${cleanEmail}. Check your Inbox or Spam folder, click the link to set your New Password & Confirm Password, then come back to Login.`,
+        `Reset request sent to LV Agencies Admin for ${profile?.shopName ?? canonical}. Our team will contact you shortly, or you can call +91 97055 67345.`,
       );
     } catch (err) {
-      const code = (err as { code?: string })?.code ?? '';
-      if (code === 'auth/user-not-found') {
-        setError('No account found with this email address.');
-      } else if (code === 'auth/invalid-email') {
-        setError('Please enter a valid email address.');
-      } else {
-        setError(
-          err instanceof Error ? err.message : 'Could not send reset email. Please try again.',
-        );
-      }
+      setError(
+        err instanceof Error ? err.message : 'Unable to process reset request. Please try again.',
+      );
     } finally {
       setLoading(false);
     }
@@ -74,24 +111,25 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
         >
           <ScrollView contentContainerStyle={styles.content} bounces={false}>
             <View style={styles.iconBadge}>
-              <Text style={styles.iconGlyph}>✉️</Text>
+              <AppIcon name="phone" size={30} color={colors.primary} />
             </View>
 
             <Text style={styles.title}>Reset Your Password</Text>
             <Text style={styles.subtitle}>
-              Enter your registered email address. We will send a password reset link to your Inbox or Spam folder.
+              Enter your registered 10-digit mobile number. We will send a reset link to your email on file or notify LV Agencies Admin to assist you.
             </Text>
 
             <View style={styles.inputBox}>
-              <Text style={styles.inputIcon}>📧</Text>
+              <View style={styles.inputIcon}>
+                <AppIcon name="phone" size={16} color={colors.textMuted} />
+              </View>
               <TextInput
-                value={email}
-                onChangeText={setEmail}
-                placeholder="Enter registered email"
+                value={mobile}
+                onChangeText={setMobile}
+                placeholder="10-digit mobile number"
                 placeholderTextColor={colors.placeholder}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
+                keyboardType="phone-pad"
+                maxLength={14}
                 style={styles.input}
               />
             </View>
@@ -101,12 +139,18 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
             {sentMessage ? (
               <View style={styles.successBox}>
                 <Text style={styles.successText}>{sentMessage}</Text>
+                <TouchableOpacity
+                  style={styles.callSupportBtn}
+                  onPress={() => Linking.openURL('tel:+919705567345').catch(() => {})}
+                >
+                  <Text style={styles.callSupportText}>Call LV Agencies (+91 97055 67345)</Text>
+                </TouchableOpacity>
               </View>
             ) : null}
 
             <PrimaryButton
-              title={loading ? 'Sending...' : 'Send Reset Link'}
-              onPress={handleSendReset}
+              title={loading ? 'Submitting...' : 'Request Password Reset'}
+              onPress={handleResetRequest}
               disabled={loading}
               style={styles.sendBtn}
             />
@@ -144,7 +188,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 18,
   },
-  iconGlyph: { fontSize: 30 },
   title: { fontSize: 23, fontWeight: '900', color: colors.textPrimary, textAlign: 'center' },
   subtitle: {
     fontSize: 13.5,
@@ -166,7 +209,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     marginBottom: 14,
   },
-  inputIcon: { fontSize: 15, marginRight: 10 },
+  inputIcon: { marginRight: 10 },
   input: { flex: 1, fontSize: 15, color: colors.textPrimary },
   errorText: {
     color: colors.error,
@@ -187,6 +230,15 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.success,
     textAlign: 'center',
+  },
+  callSupportBtn: {
+    marginTop: 8,
+    alignItems: 'center',
+  },
+  callSupportText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: colors.primary,
   },
   sendBtn: { width: '100%', marginTop: 4 },
   backBtn: { marginTop: 18 },

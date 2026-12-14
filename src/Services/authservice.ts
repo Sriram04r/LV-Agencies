@@ -74,6 +74,37 @@ export async function sendPasswordReset(email: string): Promise<void> {
   await sendPasswordResetEmail(auth, email.trim().toLowerCase());
 }
 
+export interface PhoneOtpConfirmation {
+  confirm: (code: string) => Promise<unknown>;
+}
+
+export async function sendPhoneOtp(mobile: string): Promise<PhoneOtpConfirmation> {
+  const canonical = normalizeCanonicalPhone(mobile);
+  if (canonical.length < 10) {
+    throw new Error('Enter a valid 10-digit mobile number.');
+  }
+  const e164 = `+91${canonical}`;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const rnfb = require('@react-native-firebase/auth');
+    if (typeof rnfb.signInWithPhoneNumber === 'function' && typeof rnfb.getAuth === 'function') {
+      const confirmation = await rnfb.signInWithPhoneNumber(rnfb.getAuth(), e164);
+      return confirmation as PhoneOtpConfirmation;
+    }
+    if (typeof rnfb.default === 'function') {
+      const confirmation = await rnfb.default().signInWithPhoneNumber(e164);
+      return confirmation as PhoneOtpConfirmation;
+    }
+    throw new Error('Phone OTP module is not available in this build.');
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (msg.includes('Native') || msg.includes('module')) {
+      throw new Error('SMS OTP requires the EAS Android build.');
+    }
+    throw err;
+  }
+}
+
 export async function logoutAuth(): Promise<void> {
   if (isFirebaseConfigured && auth) {
     await signOut(auth);
