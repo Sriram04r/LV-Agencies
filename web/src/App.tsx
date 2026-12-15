@@ -78,6 +78,7 @@ export default function App() {
   const [category, setCategory] = useState('All');
   const [portalView, setPortalView] = useState<'website' | 'portal'>('website');
   const [villages, setVillages] = useState<string[]>(DEFAULT_VILLAGES);
+  const [godownModalIndex, setGodownModalIndex] = useState<number | null>(null);
 
   useEffect(() => {
     return subscribeVillages(setVillages);
@@ -441,9 +442,74 @@ export default function App() {
                   />
                 </div>
               </div>
+
+              <div className="godown-gallery-section">
+                <h3 className="godown-gallery-title">Inside Our Godown</h3>
+                <div className="godown-gallery-grid">
+                  {[1, 2, 3, 4, 5].map((num, idx) => (
+                    <button
+                      key={`godown-${num}`}
+                      type="button"
+                      className="godown-photo-card"
+                      onClick={() => setGodownModalIndex(idx)}
+                      aria-label={`View Godown Photo ${num} in full screen`}
+                    >
+                      <img
+                        src={`/images/godown/Godown${num}.png`}
+                        alt={`LV Agencies Godown ${num}`}
+                        loading="lazy"
+                      />
+                      <span className="godown-zoom-pill">View Full</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           </section>
         </main>
+      )}
+
+      {godownModalIndex !== null && (
+        <div
+          className="godown-lightbox-overlay"
+          onClick={() => setGodownModalIndex(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="godown-lightbox-top" onClick={(e) => e.stopPropagation()}>
+            <span>Godown Photo {godownModalIndex + 1} of 5</span>
+            <button
+              type="button"
+              className="godown-lightbox-close"
+              onClick={() => setGodownModalIndex(null)}
+            >
+              ✕ Close
+            </button>
+          </div>
+          <div className="godown-lightbox-body" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className="godown-lightbox-arrow"
+              onClick={() => setGodownModalIndex((prev) => (prev === null ? 0 : (prev + 4) % 5))}
+              aria-label="Previous photo"
+            >
+              ‹
+            </button>
+            <img
+              src={`/images/godown/Godown${godownModalIndex + 1}.png`}
+              alt={`LV Agencies Godown ${godownModalIndex + 1}`}
+              className="godown-lightbox-img"
+            />
+            <button
+              type="button"
+              className="godown-lightbox-arrow"
+              onClick={() => setGodownModalIndex((prev) => (prev === null ? 0 : (prev + 1) % 5))}
+              aria-label="Next photo"
+            >
+              ›
+            </button>
+          </div>
+        </div>
       )}
 
       <footer className="footer no-print">
