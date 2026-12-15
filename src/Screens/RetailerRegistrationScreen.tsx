@@ -12,13 +12,15 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import PrimaryButton from '../components/buttons/PrimaryButton';
+import AppIcon from '../components/common/AppIcon';
 import ScreenHeader from '../components/common/ScreenHeader';
 import WaveHeader from '../components/common/WaveHeader';
 import { useAuth } from '../context/AuthContext';
 import type { AuthStackParamList } from '../Navigation/Authnavigation';
 import { subscribeVillages } from '../Services/firestoreService';
+import { captureCurrentShopLocation, formatCoordinates } from '../Services/locationService';
 import { colors, radii } from '../theme/theme';
-import { DEFAULT_VILLAGES } from '../types/models';
+import { DEFAULT_VILLAGES, type ShopLocation } from '../types/models';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'RetailerRegistration'>;
 
@@ -41,6 +43,8 @@ export default function RetailerRegistrationScreen({ navigation, route }: Props)
   const [showVillages, setShowVillages] = useState(false);
   const [gstNumber, setGstNumber] = useState('');
   const [shopAddress, setShopAddress] = useState('');
+  const [shopLocation, setShopLocation] = useState<ShopLocation | undefined>(undefined);
+  const [locating, setLocating] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -50,6 +54,23 @@ export default function RetailerRegistrationScreen({ navigation, route }: Props)
       if (!live.includes(village)) setVillage(live[0]);
     });
   }, [village]);
+
+  async function handlePinLocation() {
+    setError('');
+    setLocating(true);
+    try {
+      const loc = await captureCurrentShopLocation();
+      setShopLocation(loc);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Could not capture GPS location. Please enable Location / GPS and try again.',
+      );
+    } finally {
+      setLocating(false);
+    }
+  }
 
   async function handleRegister() {
     const digits = phone.replace(/\D/g, '');
@@ -78,6 +99,7 @@ export default function RetailerRegistrationScreen({ navigation, route }: Props)
       shopAddress: shopAddress.trim().toLowerCase().includes(village.toLowerCase())
         ? shopAddress.trim()
         : `${shopAddress.trim()}, ${village}`,
+      location: shopLocation,
     };
 
     try {
@@ -254,6 +276,33 @@ export default function RetailerRegistrationScreen({ navigation, route }: Props)
               style={styles.input}
             />
 
+            <TouchableOpacity
+              style={[styles.gpsBtn, shopLocation && styles.gpsBtnPinned]}
+              onPress={handlePinLocation}
+              disabled={locating}
+              activeOpacity={0.85}
+            >
+              <AppIcon
+                name="pin"
+                size={16}
+                color={shopLocation ? colors.success : colors.primary}
+              />
+              <View style={styles.gpsTextWrap}>
+                <Text style={[styles.gpsTitle, shopLocation && styles.gpsTitlePinned]}>
+                  {locating
+                    ? 'Capturing Shop GPS...'
+                    : shopLocation
+                      ? 'Shop GPS Location Pinned ✓'
+                      : 'Pin Exact Shop Location (GPS)'}
+                </Text>
+                <Text style={styles.gpsSub}>
+                  {shopLocation
+                    ? `${formatCoordinates(shopLocation)} • Tap to refresh`
+                    : 'Tap while at your shop so delivery driver finds it easily'}
+                </Text>
+              </View>
+            </TouchableOpacity>
+
             {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
             <PrimaryButton
@@ -350,6 +399,26 @@ const styles = StyleSheet.create({
   dropdownText: { fontSize: 14, color: colors.textPrimary },
   dropdownTextActive: { color: colors.primary, fontWeight: '800' },
   errorText: { color: colors.error, fontSize: 13, marginBottom: 10, textAlign: 'center' },
+  gpsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    marginBottom: 12,
+  },
+  gpsBtnPinned: {
+    borderColor: colors.success,
+    backgroundColor: colors.successSoft,
+  },
+  gpsTextWrap: { flex: 1 },
+  gpsTitle: { fontSize: 13, fontWeight: '800', color: colors.primary },
+  gpsTitlePinned: { color: colors.success },
+  gpsSub: { fontSize: 11.5, color: colors.textSecondary, marginTop: 2 },
   registerBtn: { marginTop: 6 },
   backLogin: { marginTop: 14, alignItems: 'center' },
   backLoginText: { fontSize: 13, fontWeight: '700', color: colors.primary },

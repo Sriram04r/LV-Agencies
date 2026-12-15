@@ -687,6 +687,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       paymentMethod,
       ...(upiRef?.trim() ? { upiRef: upiRef.trim(), paymentVerified: false } : {}),
       address: selectedAddress,
+      ...(selectedAddress.location ?? retailer?.location
+        ? { location: selectedAddress.location ?? retailer?.location }
+        : {}),
       deliverySlot,
     };
 

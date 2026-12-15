@@ -16,6 +16,7 @@ import AppIcon from '../components/common/AppIcon';
 import BrandLogo from '../components/common/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { formatCoordinates, openLocationInMaps } from '../Services/locationService';
 import { colors, radii } from '../theme/theme';
 import { formatPrice, type Order, type OrderItem, type OrderStatus } from '../types/models';
 
@@ -282,6 +283,55 @@ export default function AdminOrdersScreen() {
                   <Text style={styles.completedText}>Completed ✓</Text>
                 )}
               </View>
+
+              {(() => {
+                const shopLoc = order.location ?? order.address.location;
+                return (
+                  <View style={styles.locationFooter}>
+                    <View style={styles.locationTextCol}>
+                      <View style={styles.iconLineRow}>
+                        <AppIcon
+                          name="pin"
+                          size={13}
+                          color={shopLoc ? colors.success : colors.textSecondary}
+                        />
+                        <Text style={styles.locationAddressText} numberOfLines={1}>
+                          {order.address.addressLine}
+                        </Text>
+                      </View>
+                      <Text style={styles.locationCoordText}>
+                        {shopLoc
+                          ? `Exact GPS: ${formatCoordinates(shopLoc)}`
+                          : 'GPS not pinned yet — opens address search'}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      style={[styles.mapBtn, shopLoc && styles.mapBtnGps]}
+                      onPress={() => {
+                        if (shopLoc) {
+                          openLocationInMaps(shopLoc).catch(() => {});
+                        } else {
+                          const q = encodeURIComponent(
+                            `${order.address.shopName}, ${order.address.addressLine}`,
+                          );
+                          Linking.openURL(
+                            `https://www.google.com/maps/search/?api=1&query=${q}`,
+                          ).catch(() => {});
+                        }
+                      }}
+                    >
+                      <AppIcon
+                        name="pin"
+                        size={13}
+                        color={shopLoc ? '#FFFFFF' : colors.primary}
+                      />
+                      <Text style={[styles.mapBtnText, shopLoc && styles.mapBtnTextGps]}>
+                        {shopLoc ? 'Navigate' : 'Map'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                );
+              })()}
             </View>
           );
         })}
@@ -537,6 +587,45 @@ const styles = StyleSheet.create({
   },
   actionBtnText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' },
   completedText: { fontSize: 13, fontWeight: '800', color: colors.success },
+  locationFooter: {
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  locationTextCol: { flex: 1 },
+  locationAddressText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  locationCoordText: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  mapBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+  },
+  mapBtnGps: {
+    backgroundColor: colors.success,
+    borderColor: colors.success,
+  },
+  mapBtnText: { fontSize: 11.5, fontWeight: '800', color: colors.primary },
+  mapBtnTextGps: { color: '#FFFFFF' },
   emptyText: { textAlign: 'center', color: colors.textSecondary, marginTop: 32 },
   modalOverlay: {
     flex: 1,

@@ -35,6 +35,12 @@ export const DEFAULT_VILLAGES = [
   'Taatiparru',
 ];
 
+export interface ShopLocation {
+  latitude: number;
+  longitude: number;
+  capturedAt?: string;
+}
+
 export interface RetailerProfile {
   uid?: string;
   role?: 'admin' | 'retailer';
@@ -47,6 +53,7 @@ export interface RetailerProfile {
   gstNumber?: string;
   village?: string;
   shopAddress: string;
+  location?: ShopLocation;
   passwordResetRequestedAt?: string;
 }
 
@@ -64,6 +71,7 @@ export interface DeliveryAddress {
   addressLine: string;
   pincode: string;
   phone: string;
+  location?: ShopLocation;
   isDefault?: boolean;
 }
 
@@ -100,6 +108,7 @@ export interface Order {
   upiRef?: string;
   paymentVerified?: boolean;
   address: DeliveryAddress;
+  location?: ShopLocation;
   deliverySlot: string;
 }
 

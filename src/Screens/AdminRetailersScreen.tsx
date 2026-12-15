@@ -22,6 +22,7 @@ import {
   subscribeVillages,
   updateRetailerApproval,
 } from '../Services/firestoreService';
+import { openLocationInMaps } from '../Services/locationService';
 import { colors, radii } from '../theme/theme';
 import {
   DEFAULT_VILLAGES,
@@ -265,13 +266,24 @@ export default function AdminRetailersScreen() {
               </View>
 
               <View style={styles.cardActions}>
-                <TouchableOpacity
-                  style={styles.callBtn}
-                  onPress={() => Linking.openURL(`tel:${r.phone}`).catch(() => {})}
-                >
-                  <AppIcon name="phone" size={13} color={colors.primary} />
-                  <Text style={styles.callText}>{r.phone}</Text>
-                </TouchableOpacity>
+                <View style={styles.leftActions}>
+                  <TouchableOpacity
+                    style={styles.callBtn}
+                    onPress={() => Linking.openURL(`tel:${r.phone}`).catch(() => {})}
+                  >
+                    <AppIcon name="phone" size={13} color={colors.primary} />
+                    <Text style={styles.callText}>{r.phone}</Text>
+                  </TouchableOpacity>
+                  {r.location ? (
+                    <TouchableOpacity
+                      style={styles.mapPillBtn}
+                      onPress={() => openLocationInMaps(r.location!).catch(() => {})}
+                    >
+                      <AppIcon name="pin" size={12} color={colors.success} />
+                      <Text style={styles.mapPillText}>Map</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
 
                 <View style={styles.approvalBtns}>
                   {status !== 'approved' ? (
@@ -480,8 +492,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  leftActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   callBtn: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   callText: { fontSize: 13, fontWeight: '800', color: colors.primary },
+  mapPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.successSoft,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: radii.pill,
+  },
+  mapPillText: { fontSize: 11.5, fontWeight: '800', color: colors.success },
   approvalBtns: { flexDirection: 'row', gap: 8 },
   approveBtn: {
     backgroundColor: colors.success,

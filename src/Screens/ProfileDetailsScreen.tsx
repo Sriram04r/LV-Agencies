@@ -13,10 +13,17 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import PrimaryButton from '../components/buttons/PrimaryButton';
+import AppIcon from '../components/common/AppIcon';
 import ScreenHeader from '../components/common/ScreenHeader';
 import { useAuth } from '../context/AuthContext';
 import type { MainStackParamList } from '../Navigation/Mainnavigator';
+import {
+  captureCurrentShopLocation,
+  formatCoordinates,
+  openLocationInMaps,
+} from '../Services/locationService';
 import { colors, radii } from '../theme/theme';
+import type { ShopLocation } from '../types/models';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'ProfileDetails'>;
 
@@ -32,6 +39,8 @@ export default function ProfileDetailsScreen({ navigation }: Props) {
   const [shopType, setShopType] = useState(retailer?.shopType ?? 'Kirana / Grocery');
   const [gstNumber, setGstNumber] = useState(retailer?.gstNumber ?? '');
   const [shopAddress, setShopAddress] = useState(retailer?.shopAddress ?? '');
+  const [shopLocation, setShopLocation] = useState<ShopLocation | undefined>(retailer?.location);
+  const [locating, setLocating] = useState(false);
 
   function handleToggleEdit() {
     if (editing) {
@@ -43,10 +52,42 @@ export default function ProfileDetailsScreen({ navigation }: Props) {
       setShopType(retailer?.shopType ?? 'Kirana / Grocery');
       setGstNumber(retailer?.gstNumber ?? '');
       setShopAddress(retailer?.shopAddress ?? '');
+      setShopLocation(retailer?.location);
       setEditing(false);
       return;
     }
     setEditing(true);
+  }
+
+  async function handlePinShopGps() {
+    setLocating(true);
+    try {
+      const loc = await captureCurrentShopLocation();
+      setShopLocation(loc);
+      if (!editing) {
+        await updateRetailerProfile({
+          fullName: fullName.trim() || retailer?.fullName || '',
+          phone: phone.trim() || retailer?.phone || '',
+          email: email.trim() || retailer?.email || undefined,
+          shopName: shopName.trim() || retailer?.shopName || '',
+          shopType: shopType.trim() || retailer?.shopType || 'Kirana / Grocery',
+          gstNumber: gstNumber.trim() || retailer?.gstNumber || undefined,
+          village: retailer?.village,
+          shopAddress: shopAddress.trim() || retailer?.shopAddress || '',
+          location: loc,
+        });
+        Alert.alert('Shop Location Saved', `Pinned at ${formatCoordinates(loc)}`);
+      }
+    } catch (err) {
+      Alert.alert(
+        'Location Unavailable',
+        err instanceof Error
+          ? err.message
+          : 'Please enable GPS / Location permission and try again.',
+      );
+    } finally {
+      setLocating(false);
+    }
   }
 
   async function handleSave() {
@@ -65,6 +106,7 @@ export default function ProfileDetailsScreen({ navigation }: Props) {
         shopType: shopType.trim() || 'Kirana / Grocery',
         gstNumber: gstNumber.trim() || undefined,
         shopAddress: shopAddress.trim(),
+        location: shopLocation,
       });
       setEditing(false);
       Alert.alert('Profile Updated', 'Your retailer details have been saved.');
@@ -156,8 +198,40 @@ export default function ProfileDetailsScreen({ navigation }: Props) {
               value={shopAddress}
               onChangeText={setShopAddress}
               editing={editing}
-              isLast
             />
+
+            <View style={styles.fieldRow}>
+              <Text style={styles.fieldLabel}>Shop GPS Location</Text>
+              <Text style={styles.fieldValue}>
+                {shopLocation
+                  ? `Pinned (${formatCoordinates(shopLocation)})`
+                  : 'Not pinned yet'}
+              </Text>
+              <View style={styles.gpsActionRow}>
+                <TouchableOpacity
+                  style={styles.gpsPinBtn}
+                  onPress={handlePinShopGps}
+                  disabled={locating}
+                >
+                  <AppIcon name="pin" size={14} color={colors.primary} />
+                  <Text style={styles.gpsPinBtnText}>
+                    {locating
+                      ? 'Capturing...'
+                      : shopLocation
+                        ? 'Update Shop GPS'
+                        : 'Pin Shop GPS'}
+                  </Text>
+                </TouchableOpacity>
+                {shopLocation ? (
+                  <TouchableOpacity
+                    style={styles.gpsViewBtn}
+                    onPress={() => openLocationInMaps(shopLocation)}
+                  >
+                    <Text style={styles.gpsViewBtnText}>View on Map</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            </View>
           </View>
 
           {editing ? (
@@ -291,5 +365,30 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.textPrimary,
   },
+  gpsActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 8,
+  },
+  gpsPinBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
+  gpsPinBtnText: { fontSize: 12, fontWeight: '800', color: colors.primary },
+  gpsViewBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radii.pill,
+    backgroundColor: colors.successSoft,
+  },
+  gpsViewBtnText: { fontSize: 12, fontWeight: '800', color: colors.success },
   saveBtn: { marginTop: 4 },
 });

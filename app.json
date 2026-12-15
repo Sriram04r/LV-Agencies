@@ -23,7 +23,9 @@
       "package": "com.anonymous.lvagenciesmobile",
       "googleServicesFile": "./google-services.json",
       "permissions": [
-        "android.permission.POST_NOTIFICATIONS"
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
       ]
     },
     "web": {
@@ -33,6 +35,12 @@
       "@react-native-firebase/app",
       "@react-native-firebase/auth",
       "expo-notifications",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow LV Agencies to capture your shop's exact GPS location for accurate deliveries."
+        }
+      ],
       "./plugins/withKotlinSkipMetadataCheck",
       "expo-font"
     ],
