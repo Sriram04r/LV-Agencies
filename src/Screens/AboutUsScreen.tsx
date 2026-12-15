@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import {
   Image,
   Linking,
+  Modal,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -65,9 +67,18 @@ const VILLAGE_META: Record<string, { image: ImageSourcePropType; areas: string }
   },
 };
 
+const GODOWN_PHOTOS: ImageSourcePropType[] = [
+  require('../assets/images/Godown/Godown1.png'),
+  require('../assets/images/Godown/Godown2.png'),
+  require('../assets/images/Godown/Godown3.png'),
+  require('../assets/images/Godown/Godown4.png'),
+  require('../assets/images/Godown/Godown5.png'),
+];
+
 export default function AboutUsScreen({ navigation }: Props) {
   const { products } = useCart();
   const [villages, setVillages] = useState<string[]>(DEFAULT_VILLAGES);
+  const [godownModalIndex, setGodownModalIndex] = useState<number | null>(null);
 
   useEffect(() => {
     return subscribeVillages(setVillages);
@@ -260,6 +271,34 @@ export default function AboutUsScreen({ navigation }: Props) {
           </ScrollView>
         </View>
 
+        {/* Our Godown & Stock Gallery */}
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Our Godown & Stock</Text>
+          <Text style={styles.sectionSub}>
+            Inside LV Agencies warehouse near Undrajavaram High School, Tanuku
+          </Text>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.godownGalleryRow}
+          >
+            {GODOWN_PHOTOS.map((photo, idx) => (
+              <TouchableOpacity
+                key={`godown-${idx + 1}`}
+                style={styles.godownPhotoCard}
+                activeOpacity={0.9}
+                onPress={() => setGodownModalIndex(idx)}
+              >
+                <Image source={photo} style={styles.godownPhotoImg} resizeMode="contain" />
+                <View style={styles.godownZoomHint}>
+                  <Text style={styles.godownZoomHintText}>Tap to view full</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+
         {/* Godown Address, Timings & GST */}
         <View style={styles.sectionCard}>
           <Text style={styles.sectionTitle}>Godown & Business Details</Text>
@@ -325,6 +364,65 @@ export default function AboutUsScreen({ navigation }: Props) {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      <Modal
+        visible={godownModalIndex !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setGodownModalIndex(null)}
+      >
+        <View style={styles.fullViewerBackdrop}>
+          <View style={styles.fullViewerTopBar}>
+            <Text style={styles.fullViewerCounter}>
+              {godownModalIndex !== null
+                ? `Godown Photo ${godownModalIndex + 1} of ${GODOWN_PHOTOS.length}`
+                : ''}
+            </Text>
+            <TouchableOpacity
+              style={styles.fullViewerCloseBtn}
+              onPress={() => setGodownModalIndex(null)}
+            >
+              <Text style={styles.fullViewerCloseText}>✕ Close</Text>
+            </TouchableOpacity>
+          </View>
+
+          <Pressable
+            style={styles.fullViewerImageWrap}
+            onPress={() => setGodownModalIndex(null)}
+          >
+            {godownModalIndex !== null ? (
+              <Image
+                source={GODOWN_PHOTOS[godownModalIndex]}
+                style={styles.fullViewerImage}
+                resizeMode="contain"
+              />
+            ) : null}
+          </Pressable>
+
+          <View style={styles.fullViewerNavRow}>
+            <TouchableOpacity
+              style={styles.fullViewerNavBtn}
+              onPress={() =>
+                setGodownModalIndex((prev) =>
+                  prev === null ? 0 : (prev - 1 + GODOWN_PHOTOS.length) % GODOWN_PHOTOS.length,
+                )
+              }
+            >
+              <Text style={styles.fullViewerNavText}>‹ Prev</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.fullViewerNavBtn}
+              onPress={() =>
+                setGodownModalIndex((prev) =>
+                  prev === null ? 0 : (prev + 1) % GODOWN_PHOTOS.length,
+                )
+              }
+            >
+              <Text style={styles.fullViewerNavText}>Next ›</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -647,5 +745,91 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginTop: 3,
     lineHeight: 16,
+  },
+  godownGalleryRow: {
+    gap: 12,
+    paddingRight: 4,
+  },
+  godownPhotoCard: {
+    width: 240,
+    height: 170,
+    borderRadius: radii.md,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.divider,
+    backgroundColor: '#111827',
+  },
+  godownPhotoImg: {
+    width: '100%',
+    height: '100%',
+  },
+  godownZoomHint: {
+    position: 'absolute',
+    bottom: 8,
+    right: 8,
+    backgroundColor: 'rgba(17, 24, 39, 0.78)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radii.pill,
+  },
+  godownZoomHintText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  fullViewerBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.94)',
+    justifyContent: 'space-between',
+    paddingVertical: 40,
+    paddingHorizontal: 14,
+  },
+  fullViewerTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 6,
+  },
+  fullViewerCounter: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  fullViewerCloseBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: radii.pill,
+  },
+  fullViewerCloseText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  fullViewerImageWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginVertical: 12,
+  },
+  fullViewerImage: {
+    width: '100%',
+    height: '100%',
+  },
+  fullViewerNavRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 16,
+  },
+  fullViewerNavBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    paddingHorizontal: 22,
+    paddingVertical: 10,
+    borderRadius: radii.pill,
+  },
+  fullViewerNavText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
   },
 });
