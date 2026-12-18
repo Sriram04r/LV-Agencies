@@ -24,6 +24,7 @@ import type {
   DeliveryConfig,
   Order,
   OrderStatus,
+  Product,
   RetailerProfile,
 } from '../types';
 
@@ -258,5 +259,32 @@ export function subscribeVillages(onVillages: (villages: string[]) => void): () 
       }
     },
     () => {},
+  );
+}
+
+export function subscribeCatalog(onProducts: (products: Product[]) => void): () => void {
+  if (!isFirebaseConfigured || !db) return () => {};
+  return onSnapshot(
+    doc(db, 'config', 'catalog'),
+    (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.data() as { products?: Product[] };
+      if (Array.isArray(data.products) && data.products.length > 0) {
+        onProducts(data.products);
+      }
+    },
+    () => {},
+  );
+}
+
+export async function saveCatalogToFirestore(products: Product[]): Promise<void> {
+  if (!isFirebaseConfigured || !db) return;
+  await setDoc(
+    doc(db, 'config', 'catalog'),
+    {
+      products,
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
   );
 }

@@ -23,9 +23,10 @@ import {
   isAdminRetailer,
   logoutUser,
   subscribeAuth,
+  subscribeCatalog,
   subscribeVillages,
 } from './services/agencyService';
-import { formatPrice, type RetailerProfile } from './types';
+import { formatPrice, type Product, type RetailerProfile } from './types';
 
 const ANDROID_APK_URL =
   'https://expo.dev/accounts/sriram153/projects/lv-agencies-mobile/builds/bceff983-1c97-4b14-b8cc-21172d4cf935';
@@ -78,10 +79,15 @@ export default function App() {
   const [category, setCategory] = useState('All');
   const [portalView, setPortalView] = useState<'website' | 'portal'>('website');
   const [villages, setVillages] = useState<string[]>(DEFAULT_VILLAGES);
+  const [catalog, setCatalog] = useState<Product[]>(PRODUCTS_CATALOG);
   const [godownModalIndex, setGodownModalIndex] = useState<number | null>(null);
 
   useEffect(() => {
     return subscribeVillages(setVillages);
+  }, []);
+
+  useEffect(() => {
+    return subscribeCatalog(setCatalog);
   }, []);
 
   useEffect(() => {
@@ -100,7 +106,7 @@ export default function App() {
   }, []);
 
   const isAdmin = isAdminRetailer(profile);
-  const visibleCatalog = PRODUCTS_CATALOG.filter(
+  const visibleCatalog = catalog.filter(
     (p) => category === 'All' || p.category === category,
   );
 
@@ -177,9 +183,9 @@ export default function App() {
       {/* Signed-in Portal OR Public Official Website */}
       {uid && profile && portalView === 'portal' ? (
         isAdmin ? (
-          <AdminPortal />
+          <AdminPortal catalog={catalog} />
         ) : (
-          <RetailerPortal uid={uid} retailer={profile} />
+          <RetailerPortal uid={uid} retailer={profile} catalog={catalog} />
         )
       ) : (
         <main id="top">
@@ -301,7 +307,7 @@ export default function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {PRODUCTS_CATALOG.flatMap((p) =>
+                    {catalog.flatMap((p) =>
                       p.variants.map((v, idx) => (
                         <tr key={v.id}>
                           <td style={{ fontWeight: 800 }}>{idx === 0 ? p.name : ''}</td>

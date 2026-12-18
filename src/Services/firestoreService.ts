@@ -141,6 +141,33 @@ export function subscribeProducts(onProducts: (products: Product[]) => void): ()
   });
 }
 
+export function subscribeCatalog(onProducts: (products: Product[]) => void): () => void {
+  if (!isFirebaseConfigured || !db) return () => {};
+  return onSnapshot(
+    doc(db, 'config', 'catalog'),
+    (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.data() as { products?: Product[] };
+      if (Array.isArray(data.products) && data.products.length > 0) {
+        onProducts(data.products);
+      }
+    },
+    () => {},
+  );
+}
+
+export async function saveCatalogToFirestore(products: Product[]): Promise<void> {
+  if (!isFirebaseConfigured || !db) return;
+  await setDoc(
+    doc(db, 'config', 'catalog'),
+    {
+      products: stripUndefined(products),
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
+}
+
 export async function saveOrderToFirestore(uid: string, order: Order): Promise<void> {
   if (!isFirebaseConfigured || !db) return;
   const cleanOrder = stripUndefined(order);
