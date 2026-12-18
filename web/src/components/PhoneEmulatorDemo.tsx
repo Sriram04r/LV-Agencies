@@ -23,7 +23,7 @@ import { formatPrice, type Product } from '../types';
 
 type DemoRole = 'retailer' | 'admin';
 type RetailerTab = 'home' | 'products' | 'cart' | 'settings' | 'details';
-type AdminTab = 'dashboard' | 'deliveries' | 'history';
+type AdminTab = 'dashboard' | 'deliveries' | 'history' | 'control';
 
 export default function PhoneEmulatorDemo() {
   const [role, setRole] = useState<DemoRole>('retailer');
@@ -385,7 +385,7 @@ export default function PhoneEmulatorDemo() {
                         <span>Delivered</span>
                         <strong style={{ color: '#16a34a' }}>6</strong>
                       </div>
-                      <div className="emu-kpi-box">
+                      <div className="emu-kpi-box" onClick={() => setAdminTab('deliveries')}>
                         <span>Cases to Load</span>
                         <strong>38</strong>
                       </div>
@@ -422,6 +422,30 @@ export default function PhoneEmulatorDemo() {
                     </div>
                   </div>
                 ) : null}
+
+                {adminTab === 'control' ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div style={{ fontSize: 12.5, fontWeight: 800 }}>Capacity & Price Control (Demo)</div>
+                    <div className="emu-admin-order">
+                      <div style={{ fontWeight: 800, fontSize: 12 }}>Daily Delivery Cap</div>
+                      <div style={{ fontSize: 10.5, color: '#16a34a', fontWeight: 700, marginTop: 2 }}>
+                        ● 14 / 25 Deliveries • Orders Open
+                      </div>
+                    </div>
+                    <div className="emu-admin-order">
+                      <div style={{ fontWeight: 800, fontSize: 12 }}>Agency UPI ID</div>
+                      <div style={{ fontSize: 10.5, color: '#6b7280', marginTop: 2 }}>
+                        9705567345@ybl
+                      </div>
+                    </div>
+                    <div className="emu-admin-order">
+                      <div style={{ fontWeight: 800, fontSize: 12 }}>Live Case Rates & Offers</div>
+                      <div style={{ fontSize: 10, color: '#6b7280', marginTop: 2 }}>
+                        Edit case ₹ & free water bottles anytime
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
               </div>
 
               <div className="emu-tabbar">
@@ -437,7 +461,7 @@ export default function PhoneEmulatorDemo() {
                   <Clock size={15} />
                   <span>History</span>
                 </button>
-                <button type="button" onClick={() => setAdminTab('dashboard')}>
+                <button type="button" className={adminTab === 'control' ? 'active' : ''} onClick={() => setAdminTab('control')}>
                   <OptionsIconPlaceholder size={15} />
                   <span>Control</span>
                 </button>

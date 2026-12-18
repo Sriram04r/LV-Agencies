@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Clock, MapPin, Phone, Printer, Truck } from 'lucide-react';
-import { getImageUrl } from '../data/catalog';
+import { getImageUrl, PRODUCTS_CATALOG } from '../data/catalog';
 import {
+  saveCatalogToFirestore,
   saveDeliveryConfig,
   subscribeAllOrders,
   subscribeDeliveryConfig,
   updateOrderStatusInFirestore,
 } from '../services/agencyService';
-import { formatPrice, type DeliveryConfig, type Order, type OrderStatus } from '../types';
+import { formatOrderReceiptText, formatPrice, type DeliveryConfig, type Order, type OrderStatus, type Product } from '../types';
 
-type AdminTab = 'queue' | 'history' | 'loading' | 'control';
+type AdminTab = 'queue' | 'history' | 'loading' | 'control' | 'prices';
 
-export default function AdminPortal() {
+export default function AdminPortal({ catalog = PRODUCTS_CATALOG }: { catalog?: Product[] }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [config, setConfig] = useState<DeliveryConfig>({
     maxDeliveriesPerDay: 25,
@@ -22,6 +23,13 @@ export default function AdminPortal() {
   const [filter, setFilter] = useState<'All' | OrderStatus>('All');
   const [maxLimit, setMaxLimit] = useState('25');
   const [saving, setSaving] = useState(false);
+  const [draftCatalog, setDraftCatalog] = useState<Product[]>(catalog);
+  const [savingCatalog, setSavingCatalog] = useState(false);
+  const [catalogMsg, setCatalogMsg] = useState('');
+
+  useEffect(() => {
+    setDraftCatalog(catalog);
+  }, [catalog]);
 
   useEffect(() => {
     const unsubOrders = subscribeAllOrders(setOrders);
@@ -57,15 +65,25 @@ export default function AdminPortal() {
   const loadingSheet = useMemo(() => {
     const map: Record<string, { name: string; pack: string; qty: number }> = {};
     let freeWater = 0;
+    let maazaTetra = 0;
+    let appleTetra = 0;
     for (const o of activeOrders) {
+      let orderFreeWater = 0;
       for (const i of o.items) {
         const key = `${i.name}__${i.pack}`;
         if (!map[key]) map[key] = { name: i.name, pack: i.pack, qty: 0 };
         map[key].qty += i.quantity;
-        freeWater += i.quantity * (i.freeWaterBottles ?? 0);
+        orderFreeWater += i.quantity * (i.freeWaterBottles ?? 0);
+      }
+      if (o.freeGiftType === 'tetra_maaza' && o.freeGiftCount) {
+        maazaTetra += o.freeGiftCount;
+      } else if (o.freeGiftType === 'tetra_apple' && o.freeGiftCount) {
+        appleTetra += o.freeGiftCount;
+      } else {
+        freeWater += o.freeGiftCount ?? orderFreeWater;
       }
     }
-    return { items: Object.values(map), freeWater };
+    return { items: Object.values(map), freeWater, maazaTetra, appleTetra };
   }, [activeOrders]);
 
   const visibleQueue = useMemo(() => {
@@ -95,6 +113,46 @@ export default function AdminPortal() {
     }
   }
 
+  function toggleDraftStock(productId: string) {
+    setCatalogMsg('');
+    setDraftCatalog((prev) =>
+      prev.map((p) => (p.id === productId ? { ...p, inStock: !p.inStock } : p)),
+    );
+  }
+
+  function updateDraftVariant(
+    productId: string,
+    variantId: string,
+    field: 'price' | 'freeWaterBottles',
+    rawVal: string,
+  ) {
+    const num = Math.max(0, parseInt(rawVal.replace(/\D/g, ''), 10) || 0);
+    setCatalogMsg('');
+    setDraftCatalog((prev) =>
+      prev.map((p) => {
+        if (p.id !== productId) return p;
+        const nextVariants = p.variants.map((v) => {
+          if (v.id !== variantId) return v;
+          if (field === 'price') return { ...v, price: num };
+          return { ...v, freeWaterBottles: num > 0 ? num : undefined };
+        });
+        const firstPriced = nextVariants.find((v) => v.price > 0)?.price ?? nextVariants[0]?.price ?? p.price;
+        return { ...p, price: firstPriced, variants: nextVariants };
+      }),
+    );
+  }
+
+  async function handleSaveCatalog() {
+    setSavingCatalog(true);
+    setCatalogMsg('');
+    try {
+      await saveCatalogToFirestore(draftCatalog);
+      setCatalogMsg('Saved! All retailers & website rates updated live.');
+    } finally {
+      setSavingCatalog(false);
+    }
+  }
+
   return (
     <div className="container portal-shell">
       <div className="section-header no-print">
@@ -104,24 +162,35 @@ export default function AdminPortal() {
         </div>
         <div className="chips">
           <button
+            type="button"
             className={`chip ${tab === 'queue' ? 'active' : ''}`}
             onClick={() => setTab('queue')}
           >
             Delivery Queue ({activeOrders.length})
           </button>
           <button
+            type="button"
             className={`chip ${tab === 'history' ? 'active' : ''}`}
             onClick={() => setTab('history')}
           >
             History ({deliveredOrders.length})
           </button>
           <button
+            type="button"
             className={`chip ${tab === 'loading' ? 'active' : ''}`}
             onClick={() => setTab('loading')}
           >
             Godown Loading Sheet
           </button>
           <button
+            type="button"
+            className={`chip ${tab === 'prices' ? 'active' : ''}`}
+            onClick={() => setTab('prices')}
+          >
+            Prices &amp; Offers
+          </button>
+          <button
+            type="button"
             className={`chip ${tab === 'control' ? 'active' : ''}`}
             onClick={() => setTab('control')}
           >
@@ -229,6 +298,20 @@ export default function AdminPortal() {
                   <td style={{ fontWeight: 800, color: '#16a34a' }}>{loadingSheet.freeWater} bottles</td>
                 </tr>
               ) : null}
+              {loadingSheet.maazaTetra > 0 ? (
+                <tr>
+                  <td style={{ fontWeight: 700, color: '#16a34a' }}>Free Maaza Tetra Packs</td>
+                  <td>Complimentary Offer</td>
+                  <td style={{ fontWeight: 800, color: '#16a34a' }}>{loadingSheet.maazaTetra} packs</td>
+                </tr>
+              ) : null}
+              {loadingSheet.appleTetra > 0 ? (
+                <tr>
+                  <td style={{ fontWeight: 700, color: '#16a34a' }}>Free Minute Maid Apple Tetra</td>
+                  <td>Complimentary Offer</td>
+                  <td style={{ fontWeight: 800, color: '#16a34a' }}>{loadingSheet.appleTetra} packs</td>
+                </tr>
+              ) : null}
             </tbody>
           </table>
         </div>
@@ -255,9 +338,96 @@ export default function AdminPortal() {
             />
             Accepting New Retailer Orders
           </label>
-          <button className="btn btn-primary" onClick={handleSaveConfig} disabled={saving}>
+          <button type="button" className="btn btn-primary" onClick={handleSaveConfig} disabled={saving}>
             {saving ? 'Saving...' : 'Save Delivery Settings'}
           </button>
+        </div>
+      ) : null}
+
+      {tab === 'prices' ? (
+        <div className="table-card" style={{ padding: 20 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+            <div>
+              <h2 style={{ fontSize: 20, fontWeight: 800 }}>Live Case Prices &amp; Free Water Offers</h2>
+              <p style={{ fontSize: 13, color: '#6b7280' }}>
+                Changes saved here sync immediately to both the Mobile App and Website.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleSaveCatalog}
+              disabled={savingCatalog}
+            >
+              {savingCatalog ? 'Saving...' : 'Save Prices & Offers'}
+            </button>
+          </div>
+          {catalogMsg ? (
+            <div style={{ marginBottom: 12, padding: '8px 12px', borderRadius: 8, background: '#dcfce7', color: '#166534', fontWeight: 700, fontSize: 13 }}>
+              {catalogMsg}
+            </div>
+          ) : null}
+          <table className="rate-table">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Stock Status</th>
+                <th>Pack Size</th>
+                <th>Case Price (₹)</th>
+                <th>Free Water Bottles</th>
+              </tr>
+            </thead>
+            <tbody>
+              {draftCatalog.flatMap((p) =>
+                p.variants.map((v, idx) => (
+                  <tr key={v.id}>
+                    <td style={{ fontWeight: 800 }}>{idx === 0 ? p.name : ''}</td>
+                    <td>
+                      {idx === 0 ? (
+                        <button
+                          type="button"
+                          className={`chip ${p.inStock ? 'active' : ''}`}
+                          style={{
+                            padding: '4px 10px',
+                            fontSize: 12,
+                            background: p.inStock ? '#dcfce7' : '#fee2e2',
+                            color: p.inStock ? '#166534' : '#991b1b',
+                            borderColor: 'transparent',
+                          }}
+                          onClick={() => toggleDraftStock(p.id)}
+                        >
+                          {p.inStock ? 'In Stock' : 'Out of Stock'}
+                        </button>
+                      ) : null}
+                    </td>
+                    <td>{v.label}</td>
+                    <td>
+                      <input
+                        className="input"
+                        style={{ maxWidth: 110, padding: '6px 10px' }}
+                        type="number"
+                        min={0}
+                        value={v.price}
+                        onChange={(e) => updateDraftVariant(p.id, v.id, 'price', e.target.value)}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        className="input"
+                        style={{ maxWidth: 110, padding: '6px 10px' }}
+                        type="number"
+                        min={0}
+                        value={v.freeWaterBottles ?? 0}
+                        onChange={(e) =>
+                          updateDraftVariant(p.id, v.id, 'freeWaterBottles', e.target.value)
+                        }
+                      />
+                    </td>
+                  </tr>
+                )),
+              )}
+            </tbody>
+          </table>
         </div>
       ) : null}
     </div>
@@ -324,19 +494,35 @@ function OrderRowCard({ order, onAdvance }: { order: Order; onAdvance?: () => vo
         ))}
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 14, paddingTop: 12, borderTop: '1px solid #e5e7eb' }}>
+      {order.freeGiftLabel ? (
+        <div style={{ marginTop: 10 }}>
+          <span className="badge-offer">🎁 {order.freeGiftLabel}</span>
+        </div>
+      ) : null}
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: 14, paddingTop: 12, borderTop: '1px solid #e5e7eb' }}>
         <strong style={{ fontSize: 16 }}>
           {order.paymentMethod} • {formatPrice(order.total)}
         </strong>
-        {actionLabel && onAdvance ? (
-          <button className="btn btn-primary btn-sm" onClick={onAdvance}>
-            <Truck size={15} /> {actionLabel}
-          </button>
-        ) : (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#16a34a', fontWeight: 800, fontSize: 13 }}>
-            <CheckCircle2 size={16} /> Completed
-          </span>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <a
+            href={`https://wa.me/${order.address.phone.replace(/\D/g, '').length === 10 ? `91${order.address.phone.replace(/\D/g, '')}` : order.address.phone.replace(/\D/g, '')}?text=${encodeURIComponent(formatOrderReceiptText(order))}`}
+            target="_blank"
+            rel="noreferrer"
+            className="btn btn-success btn-sm"
+          >
+            WhatsApp Bill
+          </a>
+          {actionLabel && onAdvance ? (
+            <button type="button" className="btn btn-primary btn-sm" onClick={onAdvance}>
+              <Truck size={15} /> {actionLabel}
+            </button>
+          ) : (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#16a34a', fontWeight: 800, fontSize: 13 }}>
+              <CheckCircle2 size={16} /> Completed
+            </span>
+          )}
+        </div>
       </div>
     </div>
   );
