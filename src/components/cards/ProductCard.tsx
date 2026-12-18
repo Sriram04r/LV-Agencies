@@ -63,7 +63,11 @@ export default function ProductCard({
           {displayLeft}
         </Text>
 
-        {hasMultipleSizes ? (
+        {!product.inStock ? (
+          <View style={styles.outStockBadge}>
+            <Text style={styles.outStockText}>Out of Stock</Text>
+          </View>
+        ) : hasMultipleSizes ? (
           <TouchableOpacity onPress={onPress} style={styles.addBtn} activeOpacity={0.85}>
             <Text style={styles.addBtnText}>
               {quantity > 0 ? `In Cart (${quantity})` : 'Sizes ›'}
@@ -167,6 +171,19 @@ const styles = StyleSheet.create({
   addBtnText: {
     color: '#FFFFFF',
     fontSize: 11.5,
+    fontWeight: '800',
+  },
+  outStockBadge: {
+    height: 28,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radii.pill,
+    paddingHorizontal: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  outStockText: {
+    color: colors.primary,
+    fontSize: 10.5,
     fontWeight: '800',
   },
   qtyControl: {

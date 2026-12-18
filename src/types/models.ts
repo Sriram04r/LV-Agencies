@@ -91,6 +91,26 @@ export interface OrderItem {
   tone: string;
 }
 
+export type FreeGiftType = 'water' | 'tetra_maaza' | 'tetra_apple';
+
+export const WATER_BOTTLE_VALUE_RS = 13;
+export const TETRA_PACK_VALUE_RS = 8;
+
+export function calculateTetraConversion(freeWaterBottles: number): {
+  creditRupees: number;
+  basePacks: number;
+  remainingCredit: number;
+  extraPacks: number;
+  extraPackCharge: number;
+} {
+  const creditRupees = Math.max(0, freeWaterBottles) * WATER_BOTTLE_VALUE_RS;
+  const basePacks = Math.floor(creditRupees / TETRA_PACK_VALUE_RS);
+  const remainingCredit = creditRupees - basePacks * TETRA_PACK_VALUE_RS;
+  const extraPacks = Math.ceil(creditRupees / TETRA_PACK_VALUE_RS);
+  const extraPackCharge = Math.max(0, extraPacks * TETRA_PACK_VALUE_RS - creditRupees);
+  return { creditRupees, basePacks, remainingCredit, extraPacks, extraPackCharge };
+}
+
 export interface Order {
   id: string;
   retailerId?: string;
@@ -104,6 +124,10 @@ export interface Order {
   subtotal: number;
   deliveryCharge: number;
   total: number;
+  freeGiftType?: FreeGiftType;
+  freeGiftCount?: number;
+  freeGiftExtraCharge?: number;
+  freeGiftLabel?: string;
   paymentMethod: PaymentMethodType;
   upiRef?: string;
   paymentVerified?: boolean;
@@ -114,4 +138,28 @@ export interface Order {
 
 export function formatPrice(amount: number): string {
   return amount > 0 ? `₹${amount}` : 'Price TBD';
+}
+
+export function formatOrderReceiptText(order: Order): string {
+  const lines: string[] = [
+    `*LAKSHMI VENKATESWARA AGENCIES*`,
+    `Order #${order.id} • ${order.dateLabel}${order.timeLabel ? ` (${order.timeLabel})` : ''}`,
+    `Shop: ${order.address.shopName}`,
+    `Address: ${order.address.addressLine}`,
+    `Status: ${order.status}`,
+    ``,
+    `*Items:*`,
+    ...order.items.map(
+      (i) => `• ${i.name} (${i.pack}) × ${i.quantity} = ${formatPrice(i.price * i.quantity)}`,
+    ),
+  ];
+  if (order.freeGiftLabel) {
+    lines.push(`🎁 Complimentary: ${order.freeGiftLabel}`);
+  }
+  lines.push(
+    ``,
+    `*Total:* ${formatPrice(order.total)} (${order.paymentMethod}${order.upiRef ? ` • UTR: ${order.upiRef}` : ''})`,
+    `Slot: ${order.deliverySlot}`,
+  );
+  return lines.join('\n');
 }

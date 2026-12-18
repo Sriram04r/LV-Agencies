@@ -4,10 +4,12 @@ import {
   getAdminPushTokens,
   getRetailerAddresses,
   getRetailerPushToken,
+  saveCatalogToFirestore,
   saveDeliveryConfig,
   saveOrderToFirestore,
   saveRetailerAddress,
   subscribeAllOrders,
+  subscribeCatalog,
   subscribeDeliveryConfig,
   subscribeProducts,
   subscribeRetailerOrders,
@@ -16,15 +18,17 @@ import {
 } from '../Services/firestoreService';
 import { sendExpoPushNotifications } from '../Services/notificationService';
 import { useAuth } from './AuthContext';
-import type {
-  DeliveryAddress,
-  DeliveryConfig,
-  Order,
-  OrderItem,
-  OrderStatus,
-  PaymentMethodType,
-  Product,
-  ProductVariant,
+import {
+  calculateTetraConversion,
+  type DeliveryAddress,
+  type DeliveryConfig,
+  type FreeGiftType,
+  type Order,
+  type OrderItem,
+  type OrderStatus,
+  type PaymentMethodType,
+  type Product,
+  type ProductVariant,
 } from '../types/models';
 
 const demoProducts: Product[] = [
@@ -335,6 +339,13 @@ interface CartContextValue {
   wishlist: string[];
   cartCount: number;
   freeWaterTotal: number;
+  freeGiftType: FreeGiftType;
+  freeGiftExtraPack: boolean;
+  freeGiftCount: number;
+  freeGiftExtraCharge: number;
+  freeGiftLabel: string;
+  setFreeGiftType: (type: FreeGiftType) => void;
+  setFreeGiftExtraPack: (extra: boolean) => void;
   subtotal: number;
   deliveryCharge: number;
   cartTotal: number;
@@ -358,6 +369,7 @@ interface CartContextValue {
   selectAddress: (address: DeliveryAddress) => void;
   setDeliverySlot: (slot: string) => void;
   updateDeliveryConfig: (nextConfig: DeliveryConfig) => Promise<void>;
+  updateCatalogProducts: (nextProducts: Product[]) => Promise<void>;
   updateOrderStatus: (orderId: string, status: OrderStatus) => Promise<void>;
   verifyOrderPayment: (orderId: string, verified: boolean) => Promise<void>;
   placeOrder: (paymentMethod: PaymentMethodType, upiRef?: string) => Promise<Order>;
@@ -374,6 +386,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const { uid, isAdmin, retailer } = useAuth();
   const [products, setProducts] = useState<Product[]>(demoProducts);
   const [cart, setCart] = useState<Record<string, number>>({});
+  const [freeGiftType, setFreeGiftType] = useState<FreeGiftType>('water');
+  const [freeGiftExtraPack, setFreeGiftExtraPack] = useState(false);
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [addresses, setAddresses] = useState<DeliveryAddress[]>(defaultAddresses);
   const [selectedAddress, setSelectedAddress] = useState<DeliveryAddress>(defaultAddresses[0]);
@@ -389,9 +403,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const retailerInitializedRef = useRef(false);
 
   useEffect(() => {
-    return subscribeProducts((liveProducts) => {
+    const unsubProducts = subscribeProducts((liveProducts) => {
       setProducts(liveProducts);
     });
+    const unsubCatalog = subscribeCatalog((liveCatalog) => {
+      setProducts(liveCatalog);
+    });
+    return () => {
+      unsubProducts();
+      unsubCatalog();
+    };
   }, []);
 
   useEffect(() => {
@@ -519,8 +540,32 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [cartEntries],
   );
 
+  const giftInfo = useMemo(() => {
+    if (freeWaterTotal <= 0) {
+      return { count: 0, extraCharge: 0, label: '' };
+    }
+    if (freeGiftType === 'water') {
+      return {
+        count: freeWaterTotal,
+        extraCharge: 0,
+        label: `${freeWaterTotal} Kinley Water ${freeWaterTotal === 1 ? 'Bottle' : 'Bottles'} (Free)`,
+      };
+    }
+    const conv = calculateTetraConversion(freeWaterTotal);
+    const useExtra = freeGiftExtraPack && conv.extraPacks > conv.basePacks;
+    const count = useExtra ? conv.extraPacks : conv.basePacks;
+    const extraCharge = useExtra ? conv.extraPackCharge : 0;
+    const brandName = freeGiftType === 'tetra_maaza' ? 'Maaza Tetra' : 'Minute Maid Apple Tetra';
+    const suffix = extraCharge > 0 ? ` (+₹${extraCharge})` : ' (Free)';
+    return {
+      count,
+      extraCharge,
+      label: `${count} ${brandName} ${count === 1 ? 'Pack' : 'Packs'}${suffix}`,
+    };
+  }, [freeWaterTotal, freeGiftType, freeGiftExtraPack]);
+
   const deliveryCharge = 0;
-  const cartTotal = subtotal + deliveryCharge;
+  const cartTotal = subtotal + deliveryCharge + giftInfo.extraCharge;
 
   function getProductCartCount(product: Product): number {
     return product.variants.reduce((sum, v) => sum + (cart[v.id] ?? 0), 0);
@@ -595,6 +640,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
   async function updateDeliveryConfig(nextConfig: DeliveryConfig) {
     setDeliveryConfig(nextConfig);
     await saveDeliveryConfig(nextConfig);
+  }
+
+  async function updateCatalogProducts(nextProducts: Product[]) {
+    setProducts(nextProducts);
+    await saveCatalogToFirestore(nextProducts);
   }
 
   async function updateOrderStatus(orderId: string, status: OrderStatus) {
@@ -684,6 +734,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
       subtotal,
       deliveryCharge,
       total: cartTotal,
+      ...(freeWaterTotal > 0
+        ? {
+            freeGiftType,
+            freeGiftCount: giftInfo.count,
+            freeGiftExtraCharge: giftInfo.extraCharge,
+            freeGiftLabel: giftInfo.label,
+          }
+        : {}),
       paymentMethod,
       ...(upiRef?.trim() ? { upiRef: upiRef.trim(), paymentVerified: false } : {}),
       address: selectedAddress,
@@ -741,6 +799,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
         wishlist,
         cartCount,
         freeWaterTotal,
+        freeGiftType,
+        freeGiftExtraPack,
+        freeGiftCount: giftInfo.count,
+        freeGiftExtraCharge: giftInfo.extraCharge,
+        freeGiftLabel: giftInfo.label,
+        setFreeGiftType,
+        setFreeGiftExtraPack,
         subtotal,
         deliveryCharge,
         cartTotal,
@@ -764,6 +829,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         selectAddress,
         setDeliverySlot,
         updateDeliveryConfig,
+        updateCatalogProducts,
         updateOrderStatus,
         verifyOrderPayment,
         placeOrder,
