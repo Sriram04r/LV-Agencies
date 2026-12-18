@@ -1,6 +1,6 @@
 # Lakshmi Venkateswara Agencies (LV Agencies)
 
-Official wholesale beverage ordering **Mobile App** (Retailer & Admin) and **Web Portal** for **Lakshmi Venkateswara Agencies**, an authorized beverage dealership serving retail shops around **Undrajavaram & Tanuku, East Godavari, Andhra Pradesh**.
+Official wholesale beverage ordering **Mobile App** (Retailer & Admin) and **Web Portal** for **Lakshmi Venkateswara Agencies**, an authorized beverage dealership serving retail shops around **Undrajavaram, Tanuku East Godavari, Andhra Pradesh**.
 
 ---
 
