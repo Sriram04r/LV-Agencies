@@ -9,7 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import type { MainStackParamList } from '../Navigation/Mainnavigator';
 import { colors, radii } from '../theme/theme';
-import { formatPrice } from '../types/models';
+import { calculateTetraConversion, formatPrice, type FreeGiftType } from '../types/models';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'OrderSummary'>;
 
@@ -18,6 +18,12 @@ export default function OrderSummaryScreen({ navigation }: Props) {
   const {
     cartEntries,
     freeWaterTotal,
+    freeGiftType,
+    freeGiftExtraPack,
+    freeGiftExtraCharge,
+    freeGiftLabel,
+    setFreeGiftType,
+    setFreeGiftExtraPack,
     selectedAddress,
     deliverySlot,
     deliverySlots,
@@ -28,6 +34,8 @@ export default function OrderSummaryScreen({ navigation }: Props) {
     deliveryCharge,
     cartTotal,
   } = useCart();
+
+  const tetraConv = calculateTetraConversion(freeWaterTotal);
 
   const [showSlotPicker, setShowSlotPicker] = useState(false);
   const selectedSlotClosed = deliveryConfig.closedSlots.includes(deliverySlot);
@@ -120,6 +128,93 @@ export default function OrderSummaryScreen({ navigation }: Props) {
           ) : null}
         </View>
 
+        {freeWaterTotal > 0 ? (
+          <View style={styles.card}>
+            <Text style={styles.sectionLabel}>🎁 Choose Complimentary Gift</Text>
+            <Text style={styles.giftSub}>
+              {freeWaterTotal} Water {freeWaterTotal === 1 ? 'Bottle' : 'Bottles'} (₹13 each = ₹
+              {tetraConv.creditRupees} value) or swap for ₹8 Tetra Packs:
+            </Text>
+
+            <View style={styles.giftOptionsCol}>
+              {(
+                [
+                  {
+                    type: 'water' as FreeGiftType,
+                    title: `Kinley Water Bottles (${freeWaterTotal} Bottles)`,
+                    sub: 'Standard free offer • ₹0 extra',
+                  },
+                  {
+                    type: 'tetra_maaza' as FreeGiftType,
+                    title: 'Maaza Tetra Packs (₹8 / pack)',
+                    sub:
+                      tetraConv.extraPacks > tetraConv.basePacks
+                        ? `Choose ${tetraConv.basePacks} Free or ${tetraConv.extraPacks} Packs (+₹${tetraConv.extraPackCharge})`
+                        : `${tetraConv.basePacks} Packs Free`,
+                  },
+                  {
+                    type: 'tetra_apple' as FreeGiftType,
+                    title: 'Minute Maid Apple Tetra (₹8 / pack)',
+                    sub:
+                      tetraConv.extraPacks > tetraConv.basePacks
+                        ? `Choose ${tetraConv.basePacks} Free or ${tetraConv.extraPacks} Packs (+₹${tetraConv.extraPackCharge})`
+                        : `${tetraConv.basePacks} Packs Free`,
+                  },
+                ]
+              ).map((opt) => {
+                const active = freeGiftType === opt.type;
+                return (
+                  <TouchableOpacity
+                    key={opt.type}
+                    style={[styles.giftCardOption, active && styles.giftCardOptionActive]}
+                    onPress={() => setFreeGiftType(opt.type)}
+                    activeOpacity={0.85}
+                  >
+                    <View style={[styles.radioDot, active && styles.radioDotActive]} />
+                    <View style={styles.giftOptionBody}>
+                      <Text style={[styles.giftOptionTitle, active && styles.giftOptionTitleActive]}>
+                        {opt.title}
+                      </Text>
+                      <Text style={styles.giftOptionSub}>{opt.sub}</Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {freeGiftType !== 'water' && tetraConv.extraPacks > tetraConv.basePacks ? (
+              <View style={styles.tetraCountRow}>
+                <TouchableOpacity
+                  style={[styles.tetraCountChip, !freeGiftExtraPack && styles.tetraCountChipActive]}
+                  onPress={() => setFreeGiftExtraPack(false)}
+                >
+                  <Text
+                    style={[
+                      styles.tetraCountText,
+                      !freeGiftExtraPack && styles.tetraCountTextActive,
+                    ]}
+                  >
+                    {tetraConv.basePacks} Packs (Free • ₹{tetraConv.remainingCredit} left)
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.tetraCountChip, freeGiftExtraPack && styles.tetraCountChipActive]}
+                  onPress={() => setFreeGiftExtraPack(true)}
+                >
+                  <Text
+                    style={[
+                      styles.tetraCountText,
+                      freeGiftExtraPack && styles.tetraCountTextActive,
+                    ]}
+                  >
+                    {tetraConv.extraPacks} Packs (Pay +₹{tetraConv.extraPackCharge})
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
         <View style={styles.card}>
           <View style={styles.priceRow}>
             <Text style={styles.priceLabel}>Subtotal</Text>
@@ -127,8 +222,14 @@ export default function OrderSummaryScreen({ navigation }: Props) {
           </View>
           {freeWaterTotal > 0 ? (
             <View style={styles.priceRow}>
-              <Text style={styles.freeLabel}>🎁 Free Water Bottles</Text>
-              <Text style={styles.freeVal}>{freeWaterTotal} Bottles Free</Text>
+              <Text style={styles.freeLabel}>🎁 Complimentary Gift</Text>
+              <Text style={styles.freeVal}>{freeGiftLabel}</Text>
+            </View>
+          ) : null}
+          {freeGiftExtraCharge > 0 ? (
+            <View style={styles.priceRow}>
+              <Text style={styles.priceLabel}>Tetra Pack Difference</Text>
+              <Text style={styles.priceVal}>+₹{freeGiftExtraCharge}</Text>
             </View>
           ) : null}
           <View style={styles.priceRow}>
@@ -240,6 +341,54 @@ const styles = StyleSheet.create({
   freeVal: { fontSize: 13.5, fontWeight: '800', color: colors.success },
   totalLabel: { fontSize: 17, fontWeight: '900', color: colors.textPrimary },
   totalVal: { fontSize: 18, fontWeight: '900', color: colors.textPrimary },
+  giftSub: { fontSize: 12, color: colors.textSecondary, marginTop: 4, marginBottom: 10 },
+  giftOptionsCol: { gap: 8 },
+  giftCardOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 10,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.inputBg,
+  },
+  giftCardOptionActive: {
+    borderColor: colors.success,
+    backgroundColor: colors.successSoft,
+  },
+  radioDot: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  radioDotActive: {
+    borderColor: colors.success,
+    backgroundColor: colors.success,
+  },
+  giftOptionBody: { flex: 1 },
+  giftOptionTitle: { fontSize: 13, fontWeight: '800', color: colors.textPrimary },
+  giftOptionTitleActive: { color: colors.success },
+  giftOptionSub: { fontSize: 11.5, color: colors.textSecondary, marginTop: 1 },
+  tetraCountRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  tetraCountChip: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+  },
+  tetraCountChipActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+  },
+  tetraCountText: { fontSize: 12, fontWeight: '700', color: colors.textSecondary },
+  tetraCountTextActive: { color: colors.primary, fontWeight: '800' },
   footer: {
     paddingHorizontal: 16,
     paddingVertical: 14,

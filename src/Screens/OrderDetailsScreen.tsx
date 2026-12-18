@@ -1,4 +1,4 @@
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import PrimaryButton from '../components/buttons/PrimaryButton';
@@ -7,7 +7,7 @@ import ScreenHeader from '../components/common/ScreenHeader';
 import { useCart } from '../context/CartContext';
 import type { MainStackParamList } from '../Navigation/Mainnavigator';
 import { colors, radii } from '../theme/theme';
-import { formatPrice, type OrderStatus } from '../types/models';
+import { formatOrderReceiptText, formatPrice, type OrderStatus } from '../types/models';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'OrderDetails'>;
 
@@ -106,6 +106,15 @@ export default function OrderDetailsScreen({ navigation, route }: Props) {
           title="Download Invoice"
           variant="outline"
           onPress={handleDownloadInvoice}
+          style={styles.invoiceBtn}
+        />
+        <PrimaryButton
+          title="Share Bill on WhatsApp"
+          variant="outline"
+          onPress={() => {
+            const text = encodeURIComponent(formatOrderReceiptText(order));
+            Linking.openURL(`https://wa.me/?text=${text}`).catch(() => {});
+          }}
           style={styles.invoiceBtn}
         />
         <PrimaryButton title="Reorder" onPress={handleReorder} />

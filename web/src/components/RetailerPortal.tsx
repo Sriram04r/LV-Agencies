@@ -7,8 +7,11 @@ import {
   subscribeRetailerOrders,
 } from '../services/agencyService';
 import {
+  calculateTetraConversion,
+  formatOrderReceiptText,
   formatPrice,
   type DeliveryAddress,
+  type FreeGiftType,
   type Order,
   type OrderItem,
   type PaymentMethodType,
@@ -19,9 +22,11 @@ import {
 export default function RetailerPortal({
   uid,
   retailer,
+  catalog = PRODUCTS_CATALOG,
 }: {
   uid: string;
   retailer: RetailerProfile;
+  catalog?: Product[];
 }) {
   const [tab, setTab] = useState<'shop' | 'orders'>('shop');
   const [category, setCategory] = useState('All');
@@ -38,6 +43,8 @@ export default function RetailerPortal({
     isDefault: true,
   });
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('COD');
+  const [freeGiftType, setFreeGiftType] = useState<FreeGiftType>('water');
+  const [freeGiftExtraPack, setFreeGiftExtraPack] = useState(false);
   const [slot, setSlot] = useState('Today, 6 PM - 8 PM');
   const [placing, setPlacing] = useState(false);
   const [placedMessage, setPlacedMessage] = useState('');
@@ -53,13 +60,13 @@ export default function RetailerPortal({
 
   const filteredProducts = useMemo(
     () =>
-      PRODUCTS_CATALOG.filter((p) => category === 'All' || p.category === category),
-    [category],
+      catalog.filter((p) => category === 'All' || p.category === category),
+    [catalog, category],
   );
 
   const cartEntries = useMemo(() => {
     const list: Array<{ product: Product; variantId: string; label: string; imageKey: string; price: number; freeWater?: number; qty: number }> = [];
-    for (const p of PRODUCTS_CATALOG) {
+    for (const p of catalog) {
       for (const v of p.variants) {
         const qty = cart[v.id] ?? 0;
         if (qty > 0) {
@@ -76,9 +83,9 @@ export default function RetailerPortal({
       }
     }
     return list;
-  }, [cart]);
+  }, [cart, catalog]);
 
-  const cartTotal = useMemo(
+  const subtotalAmount = useMemo(
     () => cartEntries.reduce((s, e) => s + e.price * e.qty, 0),
     [cartEntries],
   );
@@ -86,6 +93,28 @@ export default function RetailerPortal({
     () => cartEntries.reduce((s, e) => s + (e.freeWater ?? 0) * e.qty, 0),
     [cartEntries],
   );
+  const tetraConv = useMemo(() => calculateTetraConversion(freeWaterTotal), [freeWaterTotal]);
+  const giftSummary = useMemo(() => {
+    if (freeWaterTotal <= 0) return { count: 0, extraCharge: 0, label: '' };
+    if (freeGiftType === 'water') {
+      return {
+        count: freeWaterTotal,
+        extraCharge: 0,
+        label: `${freeWaterTotal} Kinley Water ${freeWaterTotal === 1 ? 'Bottle' : 'Bottles'} (Free)`,
+      };
+    }
+    const useExtra = freeGiftExtraPack && tetraConv.extraPacks > tetraConv.basePacks;
+    const count = useExtra ? tetraConv.extraPacks : tetraConv.basePacks;
+    const extraCharge = useExtra ? tetraConv.extraPackCharge : 0;
+    const brandName = freeGiftType === 'tetra_maaza' ? 'Maaza Tetra' : 'Minute Maid Apple Tetra';
+    const suffix = extraCharge > 0 ? ` (+₹${extraCharge})` : ' (Free)';
+    return {
+      count,
+      extraCharge,
+      label: `${count} ${brandName} ${count === 1 ? 'Pack' : 'Packs'}${suffix}`,
+    };
+  }, [freeWaterTotal, freeGiftType, freeGiftExtraPack, tetraConv]);
+  const cartTotal = subtotalAmount + giftSummary.extraCharge;
 
   function addItem(variantId: string) {
     setCart((c) => ({ ...c, [variantId]: (c[variantId] ?? 0) + 1 }));
@@ -131,9 +160,17 @@ export default function RetailerPortal({
         retailerName: retailer.fullName,
         retailerVillage: retailer.shopAddress,
         items,
-        subtotal: cartTotal,
+        subtotal: subtotalAmount,
         deliveryCharge: 0,
         total: cartTotal,
+        ...(freeWaterTotal > 0
+          ? {
+              freeGiftType,
+              freeGiftCount: giftSummary.count,
+              freeGiftExtraCharge: giftSummary.extraCharge,
+              freeGiftLabel: giftSummary.label,
+            }
+          : {}),
         paymentMethod,
         address,
         deliverySlot: slot,
@@ -210,16 +247,19 @@ export default function RetailerPortal({
                       ))}
                     </div>
                     <button
+                      type="button"
                       className="btn btn-primary btn-sm"
-                      disabled={variant.price <= 0}
+                      disabled={!product.inStock || variant.price <= 0}
                       onClick={() => addItem(variant.id)}
                     >
                       <ShoppingCart size={15} />{' '}
-                      {variant.price <= 0
-                        ? 'Price TBD'
-                        : inCart > 0
-                          ? `Add Another (${inCart} in cart)`
-                          : `Add ${variant.label}`}
+                      {!product.inStock
+                        ? 'Out of Stock'
+                        : variant.price <= 0
+                          ? 'Price TBD'
+                          : inCart > 0
+                            ? `Add Another (${inCart} in cart)`
+                            : `Add ${variant.label}`}
                     </button>
                   </div>
                 );
@@ -273,7 +313,41 @@ export default function RetailerPortal({
                 </label>
 
                 {freeWaterTotal > 0 ? (
-                  <div className="badge-offer">+{freeWaterTotal} Free Kinley Water Bottles</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 10, borderRadius: 10, background: '#f8fafc', border: '1px solid #e5e7eb' }}>
+                    <div style={{ fontSize: 12.5, fontWeight: 800 }}>
+                      🎁 Complimentary Gift ({freeWaterTotal} Water = ₹{tetraConv.creditRupees} value)
+                    </div>
+                    <select
+                      className="input"
+                      value={freeGiftType}
+                      onChange={(e) => setFreeGiftType(e.target.value as FreeGiftType)}
+                    >
+                      <option value="water">Kinley Water Bottles ({freeWaterTotal} Bottles Free)</option>
+                      <option value="tetra_maaza">Maaza Tetra Packs (₹8 / pack)</option>
+                      <option value="tetra_apple">Minute Maid Apple Tetra (₹8 / pack)</option>
+                    </select>
+                    {freeGiftType !== 'water' && tetraConv.extraPacks > tetraConv.basePacks ? (
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <button
+                          type="button"
+                          className={`chip ${!freeGiftExtraPack ? 'active' : ''}`}
+                          style={{ flex: 1, fontSize: 12 }}
+                          onClick={() => setFreeGiftExtraPack(false)}
+                        >
+                          {tetraConv.basePacks} Packs (Free • ₹{tetraConv.remainingCredit} left)
+                        </button>
+                        <button
+                          type="button"
+                          className={`chip ${freeGiftExtraPack ? 'active' : ''}`}
+                          style={{ flex: 1, fontSize: 12 }}
+                          onClick={() => setFreeGiftExtraPack(true)}
+                        >
+                          {tetraConv.extraPacks} Packs (Pay +₹{tetraConv.extraPackCharge})
+                        </button>
+                      </div>
+                    ) : null}
+                    <div className="badge-offer">{giftSummary.label}</div>
+                  </div>
                 ) : null}
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 18, fontWeight: 800 }}>
@@ -308,8 +382,18 @@ export default function RetailerPortal({
                   </div>
                   <span className="status-pill status-progress">{order.status}</span>
                 </div>
-                <div style={{ marginTop: 10, fontSize: 14, fontWeight: 800 }}>
-                  Total: {formatPrice(order.total)} ({order.paymentMethod})
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
+                  <div style={{ fontSize: 14, fontWeight: 800 }}>
+                    Total: {formatPrice(order.total)} ({order.paymentMethod})
+                  </div>
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(formatOrderReceiptText(order))}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-success btn-sm"
+                  >
+                    Share Bill on WhatsApp
+                  </a>
                 </div>
               </div>
             ))

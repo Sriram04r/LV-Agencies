@@ -18,7 +18,13 @@ import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { formatCoordinates, openLocationInMaps } from '../Services/locationService';
 import { colors, radii } from '../theme/theme';
-import { formatPrice, type Order, type OrderItem, type OrderStatus } from '../types/models';
+import {
+  formatOrderReceiptText,
+  formatPrice,
+  type Order,
+  type OrderItem,
+  type OrderStatus,
+} from '../types/models';
 
 const STATUS_FILTERS: Array<'All' | OrderStatus> = [
   'All',
@@ -235,11 +241,13 @@ export default function AdminOrdersScreen() {
                     </TouchableOpacity>
                   );
                 })}
-                {freeWater > 0 ? (
+                {freeWater > 0 || order.freeGiftLabel ? (
                   <View style={styles.iconLineRow}>
                     <AppIcon name="gift" size={14} color={colors.success} />
                     <Text style={styles.freeWaterLine}>
-                      Total Free Water Bottles: {freeWater}
+                      {order.freeGiftLabel
+                        ? `Complimentary: ${order.freeGiftLabel}`
+                        : `Total Free Water Bottles: ${freeWater}`}
                     </Text>
                   </View>
                 ) : null}
@@ -328,6 +336,17 @@ export default function AdminOrdersScreen() {
                       <Text style={[styles.mapBtnText, shopLoc && styles.mapBtnTextGps]}>
                         {shopLoc ? 'Navigate' : 'Map'}
                       </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.waShareBtn}
+                      onPress={() => {
+                        const phone = order.address.phone.replace(/\D/g, '');
+                        const target = phone.length === 10 ? `91${phone}` : phone;
+                        const text = encodeURIComponent(formatOrderReceiptText(order));
+                        Linking.openURL(`https://wa.me/${target}?text=${text}`).catch(() => {});
+                      }}
+                    >
+                      <Text style={styles.waShareText}>WhatsApp Bill</Text>
                     </TouchableOpacity>
                   </View>
                 );
@@ -626,6 +645,15 @@ const styles = StyleSheet.create({
   },
   mapBtnText: { fontSize: 11.5, fontWeight: '800', color: colors.primary },
   mapBtnTextGps: { color: '#FFFFFF' },
+  waShareBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    backgroundColor: '#DCFCE7',
+    borderWidth: 1,
+    borderColor: '#16A34A',
+  },
+  waShareText: { fontSize: 11, fontWeight: '800', color: '#166534' },
   emptyText: { textAlign: 'center', color: colors.textSecondary, marginTop: 32 },
   modalOverlay: {
     flex: 1,

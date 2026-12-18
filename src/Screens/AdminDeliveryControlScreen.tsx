@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   ScrollView,
@@ -13,14 +13,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import PrimaryButton from '../components/buttons/PrimaryButton';
 import { useCart } from '../context/CartContext';
 import { colors, radii } from '../theme/theme';
+import type { Product } from '../types/models';
 
 export default function AdminDeliveryControlScreen() {
   const {
+    products,
     allOrders,
     deliverySlots,
     deliveryConfig,
     todayOrderCount,
     updateDeliveryConfig,
+    updateCatalogProducts,
   } = useCart();
 
   const [maxDeliveries, setMaxDeliveries] = useState(
@@ -30,22 +33,39 @@ export default function AdminDeliveryControlScreen() {
   const [closedSlots, setClosedSlots] = useState<string[]>(deliveryConfig.closedSlots);
   const [upiId, setUpiId] = useState(deliveryConfig.upiId ?? '9705567345@ybl');
   const [saving, setSaving] = useState(false);
+  const [showPriceEditor, setShowPriceEditor] = useState(false);
+  const [draftProducts, setDraftProducts] = useState<Product[]>(products);
+  const [savingPrices, setSavingPrices] = useState(false);
+
+  useEffect(() => {
+    setDraftProducts(products);
+  }, [products]);
 
   const loadingSummary = useMemo(() => {
     const map: Record<string, { name: string; pack: string; qty: number }> = {};
     let freeWater = 0;
+    let maazaTetra = 0;
+    let appleTetra = 0;
 
     for (const order of allOrders) {
       if (order.status === 'Delivered') continue;
+      let orderFreeWater = 0;
       for (const item of order.items) {
         const key = `${item.name}__${item.pack}`;
         if (!map[key]) map[key] = { name: item.name, pack: item.pack, qty: 0 };
         map[key].qty += item.quantity;
-        freeWater += item.quantity * (item.freeWaterBottles ?? 0);
+        orderFreeWater += item.quantity * (item.freeWaterBottles ?? 0);
+      }
+      if (order.freeGiftType === 'tetra_maaza' && order.freeGiftCount) {
+        maazaTetra += order.freeGiftCount;
+      } else if (order.freeGiftType === 'tetra_apple' && order.freeGiftCount) {
+        appleTetra += order.freeGiftCount;
+      } else {
+        freeWater += order.freeGiftCount ?? orderFreeWater;
       }
     }
 
-    return { items: Object.values(map), freeWater };
+    return { items: Object.values(map), freeWater, maazaTetra, appleTetra };
   }, [allOrders]);
 
   function adjustLimit(delta: number) {
@@ -58,6 +78,49 @@ export default function AdminDeliveryControlScreen() {
     setClosedSlots((prev) =>
       prev.includes(slot) ? prev.filter((s) => s !== slot) : [...prev, slot],
     );
+  }
+
+  function toggleProductStock(productId: string) {
+    setDraftProducts((prev) =>
+      prev.map((p) => (p.id === productId ? { ...p, inStock: !p.inStock } : p)),
+    );
+  }
+
+  function updateDraftVariant(
+    productId: string,
+    variantId: string,
+    field: 'price' | 'freeWaterBottles',
+    rawVal: string,
+  ) {
+    const num = Math.max(0, parseInt(rawVal.replace(/\D/g, ''), 10) || 0);
+    setDraftProducts((prev) =>
+      prev.map((p) => {
+        if (p.id !== productId) return p;
+        const nextVariants = p.variants.map((v) => {
+          if (v.id !== variantId) return v;
+          if (field === 'price') return { ...v, price: num };
+          return { ...v, freeWaterBottles: num > 0 ? num : undefined };
+        });
+        const firstPriced =
+          nextVariants.find((v) => v.price > 0)?.price ?? nextVariants[0]?.price ?? p.price;
+        return { ...p, price: firstPriced, variants: nextVariants };
+      }),
+    );
+  }
+
+  async function handleSavePrices() {
+    setSavingPrices(true);
+    try {
+      await updateCatalogProducts(draftProducts);
+      Alert.alert(
+        'Prices & Offers Updated',
+        'New case prices and free water bottle offers are now live for all retailers and the website.',
+      );
+    } catch {
+      Alert.alert('Save Failed', 'Could not update prices in Firestore.');
+    } finally {
+      setSavingPrices(false);
+    }
   }
 
   async function handleSave() {
@@ -209,8 +272,93 @@ export default function AdminDeliveryControlScreen() {
                   <Text style={styles.freeSheetQty}>{loadingSummary.freeWater} bottles</Text>
                 </View>
               ) : null}
+              {loadingSummary.maazaTetra > 0 ? (
+                <View style={[styles.sheetRow, styles.freeSheetRow]}>
+                  <Text style={styles.freeSheetName}>🥭 Free Maaza Tetra Packs</Text>
+                  <Text style={styles.freeSheetQty}>{loadingSummary.maazaTetra} packs</Text>
+                </View>
+              ) : null}
+              {loadingSummary.appleTetra > 0 ? (
+                <View style={[styles.sheetRow, styles.freeSheetRow]}>
+                  <Text style={styles.freeSheetName}>🍎 Free Minute Maid Apple Tetra</Text>
+                  <Text style={styles.freeSheetQty}>{loadingSummary.appleTetra} packs</Text>
+                </View>
+              ) : null}
             </View>
           )}
+        </View>
+
+        {/* Live Case Prices & Free Water Editor */}
+        <View style={styles.card}>
+          <TouchableOpacity
+            style={styles.priceHeaderBtn}
+            onPress={() => setShowPriceEditor((prev) => !prev)}
+            activeOpacity={0.85}
+          >
+            <View style={styles.priceHeaderCopy}>
+              <Text style={styles.cardTitle}>Case Prices & Free Water Offers</Text>
+              <Text style={styles.cardSubNoMargin}>
+                Tap to edit rates & water bottle schemes live (no APK rebuild needed)
+              </Text>
+            </View>
+            <Text style={styles.chevronText}>{showPriceEditor ? '▲' : '▼'}</Text>
+          </TouchableOpacity>
+
+          {showPriceEditor ? (
+            <View style={styles.priceEditorWrap}>
+              {draftProducts.map((product) => (
+                <View key={product.id} style={styles.priceProductBlock}>
+                  <View style={styles.priceProductHeader}>
+                    <Text style={styles.priceProductName}>{product.name}</Text>
+                    <TouchableOpacity
+                      style={[styles.stockPill, !product.inStock && styles.stockPillOut]}
+                      onPress={() => toggleProductStock(product.id)}
+                    >
+                      <Text style={[styles.stockPillText, !product.inStock && styles.stockPillTextOut]}>
+                        {product.inStock ? 'In Stock' : 'Out of Stock'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                  {product.variants.map((variant) => (
+                    <View key={variant.id} style={styles.priceVariantRow}>
+                      <Text style={styles.priceVariantLabel}>{variant.label}</Text>
+                      <View style={styles.priceInputsRow}>
+                        <View style={styles.priceInputGroup}>
+                          <Text style={styles.priceInputHint}>Case ₹</Text>
+                          <TextInput
+                            value={String(variant.price)}
+                            onChangeText={(val) =>
+                              updateDraftVariant(product.id, variant.id, 'price', val)
+                            }
+                            keyboardType="number-pad"
+                            style={styles.priceNumInput}
+                          />
+                        </View>
+                        <View style={styles.priceInputGroup}>
+                          <Text style={styles.priceInputHint}>Free Water</Text>
+                          <TextInput
+                            value={String(variant.freeWaterBottles ?? 0)}
+                            onChangeText={(val) =>
+                              updateDraftVariant(product.id, variant.id, 'freeWaterBottles', val)
+                            }
+                            keyboardType="number-pad"
+                            style={styles.priceNumInput}
+                          />
+                        </View>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              ))}
+
+              <PrimaryButton
+                title={savingPrices ? 'Saving Prices...' : 'Save Prices & Offers'}
+                onPress={handleSavePrices}
+                disabled={savingPrices}
+                style={styles.saveBtn}
+              />
+            </View>
+          ) : null}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -350,4 +498,66 @@ const styles = StyleSheet.create({
   freeSheetName: { fontSize: 13.5, fontWeight: '800', color: colors.success },
   freeSheetQty: { fontSize: 13.5, fontWeight: '900', color: colors.success },
   emptyText: { fontSize: 13, color: colors.textSecondary, textAlign: 'center', paddingVertical: 10 },
+  priceHeaderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  priceHeaderCopy: { flex: 1 },
+  cardSubNoMargin: { fontSize: 12.5, color: colors.textSecondary, marginTop: 3 },
+  chevronText: { fontSize: 14, fontWeight: '900', color: colors.primary },
+  priceEditorWrap: { marginTop: 14, gap: 12 },
+  priceProductBlock: {
+    backgroundColor: colors.inputBg,
+    borderRadius: radii.md,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: colors.divider,
+    gap: 8,
+  },
+  priceProductHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  priceProductName: { fontSize: 14, fontWeight: '900', color: colors.primary },
+  stockPill: {
+    backgroundColor: colors.successSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radii.pill,
+  },
+  stockPillOut: {
+    backgroundColor: colors.primarySoft,
+  },
+  stockPillText: { fontSize: 11, fontWeight: '800', color: colors.success },
+  stockPillTextOut: { color: colors.primary },
+  priceVariantRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+  },
+  priceVariantLabel: { flex: 1, fontSize: 12.5, fontWeight: '700', color: colors.textPrimary },
+  priceInputsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  priceInputGroup: { alignItems: 'center' },
+  priceInputHint: { fontSize: 10, fontWeight: '700', color: colors.textMuted, marginBottom: 2 },
+  priceNumInput: {
+    width: 64,
+    height: 34,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    textAlign: 'center',
+    fontSize: 13,
+    fontWeight: '800',
+    color: colors.textPrimary,
+    paddingVertical: 0,
+  },
 });
