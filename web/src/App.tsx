@@ -81,6 +81,7 @@ export default function App() {
   const [villages, setVillages] = useState<string[]>(DEFAULT_VILLAGES);
   const [catalog, setCatalog] = useState<Product[]>(PRODUCTS_CATALOG);
   const [godownModalIndex, setGodownModalIndex] = useState<number | null>(null);
+  const [dealerFullOpen, setDealerFullOpen] = useState(false);
 
   useEffect(() => {
     return subscribeVillages(setVillages);
@@ -449,6 +450,30 @@ export default function App() {
                 </div>
               </div>
 
+              <div className="dealer-spotlight-card">
+                <button
+                  type="button"
+                  className="dealer-spotlight-img-wrap"
+                  onClick={() => setDealerFullOpen(true)}
+                  aria-label="View dealer office photo in full screen"
+                >
+                  <img
+                    src="/images/sathish-office.jpg"
+                    alt="Sathish Gandrothu — Authorized Dealer, Undrajavaram Depot"
+                  />
+                </button>
+                <div className="dealer-spotlight-body">
+                  <div className="section-kicker">Undrajavaram Depot • Proprietor &amp; Dealer</div>
+                  <h3 className="dealer-spotlight-title">Sathish Gandrothu</h3>
+                  <p className="dealer-spotlight-copy">
+                    Leading Lakshmi Venkateswara Agencies since November 2026, supplying genuine
+                    Coca-Cola, Thums Up, Sprite, Fanta, Limca, Maaza, Minute Maid, and Kinley
+                    cases directly from our Undrajavaram depot to nearly 200 surrounding retail
+                    shops across 7 villages.
+                  </p>
+                </div>
+              </div>
+
               <div className="godown-gallery-section">
                 <h3 className="godown-gallery-title">Inside Our Godown</h3>
                 <div className="godown-gallery-grid">
@@ -534,6 +559,34 @@ export default function App() {
       {authOpen ? (
         <AuthModal onClose={() => setAuthOpen(false)} onSuccess={() => setAuthOpen(false)} />
       ) : null}
+
+      {dealerFullOpen && (
+        <div
+          className="godown-lightbox-overlay"
+          onClick={() => setDealerFullOpen(false)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="godown-lightbox-top" onClick={(e) => e.stopPropagation()}>
+            <span>Sathish Gandrothu • Undrajavaram Depot</span>
+            <button
+              type="button"
+              className="godown-lightbox-close"
+              onClick={() => setDealerFullOpen(false)}
+            >
+              ✕ Close
+            </button>
+          </div>
+          <div className="godown-lightbox-body" onClick={() => setDealerFullOpen(false)}>
+            <img
+              src="/images/sathish-office.jpg"
+              alt="Sathish Gandrothu — Undrajavaram Depot"
+              className="godown-lightbox-img"
+              onClick={(e) => e.stopPropagation()}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
