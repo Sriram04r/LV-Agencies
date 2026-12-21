@@ -67,6 +67,8 @@ const VILLAGE_META: Record<string, { image: ImageSourcePropType; areas: string }
   },
 };
 
+const DEALER_OFFICE_PHOTO = require('../assets/images/sathish-office.jpg');
+
 const GODOWN_PHOTOS: ImageSourcePropType[] = [
   require('../assets/images/Godown/Godown1.png'),
   require('../assets/images/Godown/Godown2.png'),
@@ -79,6 +81,7 @@ export default function AboutUsScreen({ navigation }: Props) {
   const { products } = useCart();
   const [villages, setVillages] = useState<string[]>(DEFAULT_VILLAGES);
   const [godownModalIndex, setGodownModalIndex] = useState<number | null>(null);
+  const [showDealerFull, setShowDealerFull] = useState(false);
 
   useEffect(() => {
     return subscribeVillages(setVillages);
@@ -147,9 +150,24 @@ export default function AboutUsScreen({ navigation }: Props) {
             </View>
             <View>
               <Text style={styles.ownerName}>Sathish Gandrothu</Text>
-              <Text style={styles.ownerRole}>Founder & Proprietor</Text>
+              <Text style={styles.ownerRole}>Founder, Proprietor &amp; Authorized Dealer</Text>
             </View>
           </View>
+
+          <TouchableOpacity
+            style={styles.dealerPhotoWrap}
+            activeOpacity={0.9}
+            onPress={() => setShowDealerFull(true)}
+          >
+            <Image
+              source={DEALER_OFFICE_PHOTO}
+              style={styles.dealerPhotoImg}
+              resizeMode="cover"
+            />
+            <Text style={styles.dealerPhotoCaption}>
+              Sathish Gandrothu at Undrajavaram Depot Office • LV Agencies
+            </Text>
+          </TouchableOpacity>
 
           <Text style={styles.blogParagraph}>
             Established in November 2026, Lakshmi Venkateswara Agencies was built to make
@@ -423,6 +441,38 @@ export default function AboutUsScreen({ navigation }: Props) {
           </View>
         </View>
       </Modal>
+
+      <Modal
+        visible={showDealerFull}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowDealerFull(false)}
+      >
+        <View style={styles.fullViewerBackdrop}>
+          <View style={styles.fullViewerTopBar}>
+            <Text style={styles.fullViewerCounter}>
+              Sathish Gandrothu • Undrajavaram Depot
+            </Text>
+            <TouchableOpacity
+              style={styles.fullViewerCloseBtn}
+              onPress={() => setShowDealerFull(false)}
+            >
+              <Text style={styles.fullViewerCloseText}>✕ Close</Text>
+            </TouchableOpacity>
+          </View>
+
+          <Pressable
+            style={styles.fullViewerImageWrap}
+            onPress={() => setShowDealerFull(false)}
+          >
+            <Image
+              source={DEALER_OFFICE_PHOTO}
+              style={styles.fullViewerImage}
+              resizeMode="contain"
+            />
+          </Pressable>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -532,6 +582,27 @@ const styles = StyleSheet.create({
   ownerInitial: { color: '#FFFFFF', fontSize: 17, fontWeight: '900' },
   ownerName: { fontSize: 14.5, fontWeight: '800', color: colors.textPrimary },
   ownerRole: { fontSize: 12, color: colors.textSecondary, marginTop: 1 },
+  dealerPhotoWrap: {
+    borderRadius: radii.md,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.divider,
+    backgroundColor: colors.inputBg,
+    marginBottom: 14,
+  },
+  dealerPhotoImg: {
+    width: '100%',
+    height: 220,
+  },
+  dealerPhotoCaption: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: colors.textSecondary,
+    textAlign: 'center',
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    backgroundColor: colors.inputBg,
+  },
   blogParagraph: {
     fontSize: 13.5,
     lineHeight: 21,
