@@ -17,6 +17,7 @@ import BrandLogo from '../components/common/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { formatCoordinates, openLocationInMaps } from '../Services/locationService';
+import { speakPendingOrdersQueue, stopOrderSpeech } from '../Services/voiceOrderService';
 import { colors, radii } from '../theme/theme';
 import {
   formatOrderReceiptText,
@@ -54,6 +55,7 @@ export default function AdminOrdersScreen() {
     useCart();
   const [filter, setFilter] = useState<'All' | OrderStatus>('All');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [readingQueue, setReadingQueue] = useState(false);
   const [inspectTarget, setInspectTarget] = useState<{
     orderId: string;
     shopName: string;
@@ -108,20 +110,39 @@ export default function AdminOrdersScreen() {
           Today: <Text style={styles.limitStrong}>{todayOrderCount}</Text> /{' '}
           {deliveryConfig.maxDeliveriesPerDay} deliveries
         </Text>
-        <View
-          style={[
-            styles.statePill,
-            !deliveryConfig.acceptingOrders && styles.statePillPaused,
-          ]}
-        >
-          <Text
+        <View style={styles.limitBarRight}>
+          <TouchableOpacity
+            style={[styles.voiceBtn, readingQueue && styles.voiceBtnActive]}
+            onPress={() => {
+              if (readingQueue) {
+                stopOrderSpeech();
+                setReadingQueue(false);
+                return;
+              }
+              const pending = allOrders.filter((o) => o.status === 'Order Placed');
+              setReadingQueue(true);
+              speakPendingOrdersQueue(pending, () => setReadingQueue(false));
+            }}
+          >
+            <Text style={[styles.voiceBtnText, readingQueue && styles.voiceBtnTextActive]}>
+              {readingQueue ? '⏹ Stop Voice' : '🔊 Read Pending'}
+            </Text>
+          </TouchableOpacity>
+          <View
             style={[
-              styles.statePillText,
-              !deliveryConfig.acceptingOrders && styles.statePillTextPaused,
+              styles.statePill,
+              !deliveryConfig.acceptingOrders && styles.statePillPaused,
             ]}
           >
-            {deliveryConfig.acceptingOrders ? 'Orders Open' : 'Paused'}
-          </Text>
+            <Text
+              style={[
+                styles.statePillText,
+                !deliveryConfig.acceptingOrders && styles.statePillTextPaused,
+              ]}
+            >
+              {deliveryConfig.acceptingOrders ? 'Orders Open' : 'Paused'}
+            </Text>
+          </View>
         </View>
       </View>
 
@@ -483,6 +504,16 @@ const styles = StyleSheet.create({
   statePillPaused: { backgroundColor: colors.primarySoft },
   statePillText: { fontSize: 11, fontWeight: '800', color: colors.success },
   statePillTextPaused: { color: colors.primary },
+  limitBarRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  voiceBtn: {
+    backgroundColor: '#1E293B',
+    borderRadius: radii.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  voiceBtnActive: { backgroundColor: colors.primary },
+  voiceBtnText: { fontSize: 11, fontWeight: '800', color: '#FFFFFF' },
+  voiceBtnTextActive: { color: '#FFFFFF' },
   chipsScroll: {
     maxHeight: 54,
     backgroundColor: colors.surface,

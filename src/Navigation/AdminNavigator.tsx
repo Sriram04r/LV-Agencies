@@ -3,7 +3,7 @@ import { createBottomTabNavigator, type BottomTabNavigationProp } from '@react-n
 import { useNavigation } from '@react-navigation/native';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import AdminOrderAlertBanner from '../components/common/AdminOrderAlertBanner';
+import AdminOrderCallModal from '../components/common/AdminOrderCallModal';
 import AdminDashboardScreen from '../Screens/AdminDashboardScreen';
 import AdminDeliveryControlScreen from '../Screens/AdminDeliveryControlScreen';
 import AdminHistoryScreen from '../Screens/AdminHistoryScreen';
@@ -116,7 +116,7 @@ export default function AdminNavigator() {
         }}
       />
       </Tab.Navigator>
-      <AdminOrderAlertBanner
+      <AdminOrderCallModal
         onOpenDeliveries={() => navigation.navigate('Deliveries')}
       />
     </View>

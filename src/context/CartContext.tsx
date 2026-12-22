@@ -729,6 +729,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       createdAt: now.toISOString(),
       status: 'Order Placed',
       retailerName: retailer?.fullName,
+      retailerShopType: retailer?.shopType,
       retailerVillage: retailer?.shopAddress || selectedAddress.addressLine,
       items,
       subtotal,

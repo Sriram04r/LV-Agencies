@@ -119,6 +119,7 @@ export interface Order {
   createdAt: string;
   status: OrderStatus;
   retailerName?: string;
+  retailerShopType?: string;
   retailerVillage?: string;
   items: OrderItem[];
   subtotal: number;
