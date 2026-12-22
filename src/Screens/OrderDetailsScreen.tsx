@@ -1,9 +1,15 @@
+import { useRef, useState, type ComponentRef } from 'react';
 import { Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import * as MediaLibrary from 'expo-media-library';
+import * as Sharing from 'expo-sharing';
+import ViewShot from 'react-native-view-shot';
 import PrimaryButton from '../components/buttons/PrimaryButton';
 import ProductBottleArt from '../components/common/ProductBottleArt';
 import ScreenHeader from '../components/common/ScreenHeader';
+import TaxInvoiceBill from '../components/common/TaxInvoiceBill';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import type { MainStackParamList } from '../Navigation/Mainnavigator';
 import { colors, radii } from '../theme/theme';
@@ -19,7 +25,10 @@ const TIMELINE_STEPS: OrderStatus[] = [
 ];
 
 export default function OrderDetailsScreen({ navigation, route }: Props) {
+  const { retailer } = useAuth();
   const { orders, reorderItems } = useCart();
+  const billRef = useRef<ComponentRef<typeof ViewShot>>(null);
+  const [busyAction, setBusyAction] = useState<'download' | 'share' | null>(null);
   const order = orders.find((o) => o.id === route.params.orderId) ?? orders[0];
   const currentStepIndex = Math.max(0, TIMELINE_STEPS.indexOf(order.status));
   const timeLabel =
@@ -30,11 +39,60 @@ export default function OrderDetailsScreen({ navigation, route }: Props) {
       hour12: true,
     });
 
-  function handleDownloadInvoice() {
-    Alert.alert(
-      'Invoice Ready',
-      `Invoice for ${order.address.shopName} (${order.dateLabel}, ₹${order.total}) downloaded.`,
-    );
+  async function captureBillImageUri(): Promise<string> {
+    if (!billRef.current?.capture) {
+      throw new Error('Bill view is not ready.');
+    }
+    return billRef.current.capture();
+  }
+
+  async function handleDownloadInvoice() {
+    setBusyAction('download');
+    try {
+      const perm = await MediaLibrary.requestPermissionsAsync(true);
+      if (!perm.granted) {
+        Alert.alert(
+          'Permission Needed',
+          'Please allow Photos/Media permission to save the Tax Invoice to your Gallery.',
+        );
+        return;
+      }
+      const uri = await captureBillImageUri();
+      const asset = await MediaLibrary.createAssetAsync(uri);
+      await MediaLibrary.createAlbumAsync('LV Agencies', asset, false).catch(() => {});
+      Alert.alert(
+        'Invoice Saved to Gallery',
+        `Tax Invoice #${order.id} has been saved in your Gallery (LV Agencies album).`,
+      );
+    } catch {
+      Alert.alert(
+        'Rebuild Required',
+        'To save invoice images to Gallery, please rebuild the Android APK with the new native modules (or use Share Bill on WhatsApp).',
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleShareBill() {
+    setBusyAction('share');
+    try {
+      const uri = await captureBillImageUri();
+      const canShare = await Sharing.isAvailableAsync();
+      if (canShare) {
+        await Sharing.shareAsync(uri, {
+          mimeType: 'image/png',
+          dialogTitle: `Share LV Agencies Bill #${order.id}`,
+        });
+        return;
+      }
+    } catch {
+      // Fallback to WhatsApp text receipt if image capture/sharing isn't available yet.
+    } finally {
+      setBusyAction(null);
+    }
+    const text = encodeURIComponent(formatOrderReceiptText(order));
+    Linking.openURL(`https://wa.me/?text=${text}`).catch(() => {});
   }
 
   function handleReorder() {
@@ -102,19 +160,29 @@ export default function OrderDetailsScreen({ navigation, route }: Props) {
           </Text>
         </View>
 
+        <View style={styles.billSection}>
+          <Text style={styles.billSectionTitle}>Official Tax Invoice</Text>
+          <ViewShot
+            ref={billRef}
+            options={{ format: 'png', quality: 1 }}
+            style={styles.billCaptureWrap}
+          >
+            <TaxInvoiceBill order={order} gstNumber={retailer?.gstNumber} />
+          </ViewShot>
+        </View>
+
         <PrimaryButton
-          title="Download Invoice"
+          title={busyAction === 'download' ? 'Saving to Gallery...' : 'Download Invoice'}
           variant="outline"
+          disabled={busyAction !== null}
           onPress={handleDownloadInvoice}
           style={styles.invoiceBtn}
         />
         <PrimaryButton
-          title="Share Bill on WhatsApp"
+          title={busyAction === 'share' ? 'Preparing Bill...' : 'Share Bill on WhatsApp'}
           variant="outline"
-          onPress={() => {
-            const text = encodeURIComponent(formatOrderReceiptText(order));
-            Linking.openURL(`https://wa.me/?text=${text}`).catch(() => {});
-          }}
+          disabled={busyAction !== null}
+          onPress={handleShareBill}
           style={styles.invoiceBtn}
         />
         <PrimaryButton title="Reorder" onPress={handleReorder} />
@@ -204,5 +272,16 @@ const styles = StyleSheet.create({
   addressHeading: { fontSize: 13, fontWeight: '800', color: colors.textPrimary },
   addressText: { fontSize: 13, color: colors.textSecondary, marginTop: 4 },
   addressSub: { fontSize: 12, color: colors.textMuted, marginTop: 4 },
+  billSection: { marginBottom: 16 },
+  billSectionTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: colors.textPrimary,
+    marginBottom: 8,
+  },
+  billCaptureWrap: {
+    backgroundColor: '#FAF9F5',
+    borderRadius: 6,
+  },
   invoiceBtn: { marginBottom: 10 },
 });

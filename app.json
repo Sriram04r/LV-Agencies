@@ -42,7 +42,15 @@
         }
       ],
       "./plugins/withKotlinSkipMetadataCheck",
-      "expo-font"
+      "expo-font",
+      "expo-sharing",
+      [
+        "expo-media-library",
+        {
+          "savePhotosPermission": "Allow LV Agencies to save tax invoices to your gallery.",
+          "isAccessMediaLocationEnabled": false
+        }
+      ]
     ],
     "extra": {
       "eas": {
